@@ -12,7 +12,7 @@ class Session_Bridge {
 			return;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only session restore using WooCommerce order key; no state is changed beyond restoring payment session data from order meta.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The WooCommerce order_key IS the authorisation token here and a WP nonce cannot be added to URLs Autopay redirects to; cross-customer restore is additionally blocked by the ownership gate below.
 		$request_key = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
 
 		if ( empty( $request_key ) ) {
@@ -41,6 +41,24 @@ class Session_Bridge {
 						]
 					)
 
+				) );
+
+			return;
+		}
+
+		// Ownership gate. The order_key alone resolves an order, but it must not be
+		// enough to pull ANOTHER customer's payment parameters (which carry their
+		// e-mail and amount, and are later rendered as hidden form fields) into
+		// whoever's session happens to be making this request. A registered
+		// customer's order is restorable only by that same logged-in customer; a
+		// guest order stays on the WooCommerce order_key model.
+		$customer_id = (int) $order->get_customer_id();
+
+		if ( $customer_id > 0 && get_current_user_id() !== $customer_id ) {
+			blue_media()->get_woocommerce_logger( 'bm_woocommerce_session_debug' )->log_error(
+				sprintf(
+					'[restore_session_data] Refused: order belongs to another customer: %s',
+					wp_json_encode( [ 'order_id' => $detected_order_id ] )
 				) );
 
 			return;

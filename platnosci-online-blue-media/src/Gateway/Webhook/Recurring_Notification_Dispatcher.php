@@ -104,6 +104,20 @@ class Recurring_Notification_Dispatcher {
 			$this->respond_not_confirmed_and_exit();
 		}
 
+		// Same explicit DOCTYPE refusal ITN_Webhook_Handler::validate_itn_request()
+		// applies before parsing. RPAN/RPDN arrive at the SAME unauthenticated endpoint
+		// from the same source, so the two paths must not differ in how defensively they
+		// treat the payload: not passing LIBXML_NOENT already keeps entities
+		// unsubstituted, but relying on a libxml default for one entry point while the
+		// other states its own rule is exactly the kind of asymmetry that survives a
+		// refactor of the wrong half.
+		if ( false !== stripos( $decoded, '<!DOCTYPE' ) ) {
+			blue_media()->get_woocommerce_logger()->log_error(
+				'[Recurring_Notification_Dispatcher] [rejected: DOCTYPE declaration is not allowed in a recurring payload]'
+			);
+			$this->respond_not_confirmed_and_exit();
+		}
+
 		$xml = $this->safe_parse_xml( $decoded );
 
 		if ( ! $xml instanceof SimpleXMLElement ) {

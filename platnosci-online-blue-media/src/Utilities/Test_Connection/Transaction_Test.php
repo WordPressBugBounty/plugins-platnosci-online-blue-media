@@ -7,6 +7,7 @@ defined( 'ABSPATH' ) || exit;
 use Exception;
 use Ilabs\BM_Woocommerce\Data\Remote\Blue_Media\Client;
 use Ilabs\BM_Woocommerce\Gateway\Autopay_Payment_Protocol;
+use Ilabs\BM_Woocommerce\Gateway\Transaction_Request_Builder;
 use WC_Order;
 
 class Transaction_Test {
@@ -38,6 +39,10 @@ class Transaction_Test {
 			'CustomerIP'    => '127.0.0.1',
 			'Title'         => (string) $order->get_id(),
 		];
+
+		// See Transaction_Request_Builder::is_safe_hash_value(): CustomerEmail is free
+		// text and `|` is the separator the Autopay hash joins field values with.
+		$params = Transaction_Request_Builder::sanitize_params( $params );
 
 		$params = array_merge( $params, [
 			'Hash' => $bm_gateway->hash_transaction_parameters(

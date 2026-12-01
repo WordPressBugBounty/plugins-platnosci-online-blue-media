@@ -593,18 +593,22 @@ class Plugin extends Abstract_Ilabs_Plugin {
 						blue_media()->get_plugin_version()
 					);
 
+					// Vendored locally (finding F-10): loading this from the Autopay CDN let a
+					// compromise of that single host inject CSS into every merchant's admin.
+					// See assets/css/external/autopay/README.md for provenance and refresh steps.
 					wp_enqueue_style( $this->get_plugin_prefix() . '_banner_css',
-						'https://plugins-api.autopay.pl/dokumenty/autopay.css',
+						$this->get_plugin_css_url() . '/external/autopay/autopay.css',
 						[],
-						null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- External Autopay banner CSS CDN; version is managed by Autopay infrastructure.
+						blue_media()->get_plugin_version()
 					);
 
 					// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing parameter; no state is changed.
 					if ( isset( $_GET['bmtab'] ) && sanitize_key( wp_unslash( $_GET['bmtab'] ) ) === 'vas' ) {
+						// Vendored locally -- see the F-10 note on the banner stylesheet above.
 						wp_enqueue_style( $this->get_plugin_prefix() . '_vas_css',
-							'https://plugins-api.autopay.pl/dokumenty/vas.css',
+							$this->get_plugin_css_url() . '/external/autopay/vas.css',
 							[],
-							null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- External Autopay VAS CSS CDN; version is managed by Autopay infrastructure.
+							blue_media()->get_plugin_version()
 						);
 					}
 				}
@@ -751,6 +755,24 @@ class Plugin extends Abstract_Ilabs_Plugin {
 				return;
 			}
 
+			// Authorisation gate, same one return_redirect_handler() uses. `order_id` here
+			// is a bare, sequential, enumerable identifier: without this check the handler
+			// reads another customer's order meta (`bm_order_payment_params`,
+			// `autopay_returned_from_payment`) for any id an anonymous visitor cares to
+			// type, and turns the express-payment flag on in THEIR session off the back of
+			// it. Nothing is written to the stranger's order and no key is echoed, which
+			// is why the 2026-11-20 audit left it out of the hotfix -- but reading a
+			// stranger's order at all is not something this endpoint ever needs to do, and
+			// the gate it needs already exists one method below.
+			if ( ! $this->request_may_access_order( $order ) ) {
+				blue_media()->get_woocommerce_logger()->log_error(
+					sprintf( '[express_payment_gateway_init] [refused: request not authorised for order] [order_id: %s]',
+						$order->get_id()
+					) );
+
+				return;
+			}
+
 			if ( 'bluemedia' !== $order->get_payment_method() ) {
 				return;
 			}
@@ -776,14 +798,189 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		WC()->payment_gateways()->get_available_payment_gateways();
 	}
 
+	/**
+	 * Decide whether the CURRENT request is entitled to act on, and read the
+	 * order_key of, a given order.
+	 *
+	 * Accepts exactly the three proofs WooCommerce itself recognises:
+	 *
+	 * 1. A matching `key` query parameter -- the order_key is WooCommerce's own
+	 *    per-order bearer token (it is what guards the order-received and order-pay
+	 *    pages), compared with hash_equals() to keep the check constant-time.
+	 * 2. A logged-in customer who owns the order.
+	 * 3. A guest whose WooCommerce session was the one that started this payment
+	 *    (`bm_wc_order_id`), which covers the BLIK-0 / Google Pay / card-widget
+	 *    flows that set it.
+	 *
+	 * Anything else -- notably a bare, guessable `OrderID` -- proves nothing and
+	 * must be refused.
+	 *
+	 * @param WC_Order $order Order the request wants to act on.
+	 *
+	 * @return bool
+	 */
+	private function request_may_access_order( WC_Order $order ): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The order_key IS the authorisation token being verified here; a WP nonce cannot be added to URLs Autopay redirects to.
+		$request_key = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
+
+		if ( '' !== $request_key && hash_equals( (string) $order->get_order_key(), $request_key ) ) {
+			return true;
+		}
+
+		$customer_id = (int) $order->get_customer_id();
+
+		if ( $customer_id > 0 && is_user_logged_in() && get_current_user_id() === $customer_id ) {
+			return true;
+		}
+
+		if ( function_exists( 'WC' ) && is_object( WC()->session ) ) {
+			$session_order_id = (int) WC()->session->get( 'bm_wc_order_id' );
+
+			if ( $session_order_id > 0 && $session_order_id === (int) $order->get_id() ) {
+				return true;
+			}
+		}
+
+		// Fourth proof: Autopay's own signature on the browser return. The return URL
+		// Autopay redirects to carries `ServiceID`, `OrderID` and a `Hash` --
+		// sha256( "ServiceID|OrderID|<private key>" ), the same construction the ITN
+		// handler already verifies with validate_itn_hash(). A `key` is NOT present on this
+		// return for Pay-by-Link/transfer (confirmed on the sandbox), and the guest may be
+		// on another device or an expired session, so this is the only proof available for
+		// that flow -- and it is a strong one: an attacker with a bare OrderID cannot forge
+		// the Hash without the private key, so the enumeration attack stays closed.
+		if ( $this->request_carries_valid_autopay_return_hash( $order ) ) {
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Verify the Autopay-signed browser return: `?...&ServiceID=&OrderID=&Hash=`.
+	 *
+	 * The Hash is sha256( implode( '|', [ ServiceID, OrderID ] ) . '|' . <private key> ),
+	 * signed with the private key of the ServiceID that took the payment. We recompute it
+	 * with the key bound to the order's own currency (the credential Autopay signed with)
+	 * and compare constant-time. Only an authentic Autopay return can produce it; a request
+	 * carrying a guessed OrderID cannot. The currency context is restored afterwards so a
+	 * failed check leaves the rest of the request untouched.
+	 *
+	 * @param WC_Order $order Order the return claims to be for.
+	 *
+	 * @return bool
+	 */
+	private function request_carries_valid_autopay_return_hash( WC_Order $order ): bool {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- The Hash IS the authorisation token being verified here; a WP nonce cannot be added to URLs Autopay redirects to.
+		$request_service_id = isset( $_GET['ServiceID'] ) ? sanitize_text_field( wp_unslash( $_GET['ServiceID'] ) ) : '';
+		$request_hash       = isset( $_GET['Hash'] ) ? sanitize_text_field( wp_unslash( $_GET['Hash'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( '' === $request_service_id || '' === $request_hash ) {
+			return false;
+		}
+
+		// Bound the signed-return proof to the window a genuine return happens in. The Hash
+		// is static per order -- sha256( "ServiceID|OrderID|<private key>" ) never changes --
+		// so without a time bound it would be an indefinitely replayable key-disclosure
+		// oracle for anyone who ever observed the return URL (browser history, a server log,
+		// the Autopay-side return hop). A real return lands within minutes of checkout; 24h
+		// (the same window F-4 binds the order-pay resume signature to) covers every real
+		// case -- a bank redirect, a slow completion -- while refusing a stale replay. The
+		// order_key, logged-in-owner and session proofs above are unaffected by this bound.
+		// Anchor the window to when the PAYMENT was initiated, not when the order was
+		// created. A merchant can mail a pay link for an order raised days earlier, and
+		// the guest returning from that bank redirect has no `key` and no session -- this
+		// hash is their only proof. Anchoring on order creation refused those returns and
+		// reintroduced exactly the guest Pay-by-Link degradation this proof was added to
+		// fix. Falls back to order creation for orders written before this meta existed.
+		$initiated_at = (int) $order->get_meta( 'bm_payment_initiated_at' );
+
+		if ( $initiated_at <= 0 ) {
+			$created = $order->get_date_created();
+
+			$initiated_at = $created instanceof \WC_DateTime
+				? $created->getTimestamp()
+				: 0;
+		}
+
+		if ( $initiated_at <= 0 || ( time() - $initiated_at ) > DAY_IN_SECONDS ) {
+			return false;
+		}
+
+		// Absolute cap on top of the per-attempt window. Because the Hash is static per
+		// order, anchoring on initiation alone means every new payment attempt revives a
+		// fresh 24h window for the SAME proof -- so a hash captured long ago (browser
+		// history, a server log) would become usable again whenever the order is re-paid.
+		// Re-initiating requires the order_key, which is already a stronger proof on its
+		// own, so this is narrow -- but the oracle should still have a finite life. A
+		// month comfortably covers a merchant's pay link while putting a hard ceiling on
+		// how long an observed return URL stays worth anything.
+		$created = $order->get_date_created();
+
+		if ( ! $created instanceof \WC_DateTime
+		     || ( time() - $created->getTimestamp() ) > ( 30 * DAY_IN_SECONDS ) ) {
+			return false;
+		}
+
+		$gateway = $this->get_blue_media_gateway();
+
+		if ( ! $gateway instanceof Blue_Media_Gateway ) {
+			return false;
+		}
+
+		$order_currency    = (string) $order->get_currency();
+		$previous_currency = blue_media()->resolve_blue_media_currency_symbol();
+
+		// Verify with the credential bound to the order's currency -- the same one Autopay
+		// signed the return with -- mirroring ITN_Webhook_Handler's reconfigure+setup.
+		$resolved_currency = blue_media()->get_currency_manager()->reconfigure( $order_currency );
+		$gateway->setup_variables();
+
+		$configured_service_id = trim( (string) $gateway->get_service_id() );
+		$configured_key        = trim( (string) $gateway->get_private_key() );
+
+		$currency_configured = null !== $resolved_currency
+			&& $resolved_currency->get_code() === $order_currency
+			&& '' !== $configured_service_id
+			&& '' !== $configured_key;
+
+		$service_id_matches = $currency_configured
+			&& hash_equals( $configured_service_id, $request_service_id );
+
+		$is_valid = false;
+
+		if ( $service_id_matches ) {
+			$expected_hash = $gateway->hash_transaction_parameters(
+				[ $configured_service_id, (string) $order->get_id() ]
+			);
+
+			$is_valid = hash_equals( (string) $expected_hash, $request_hash );
+		}
+
+		// Restore the currency context so a failed check has no side effect on the request.
+		blue_media()->get_currency_manager()->reconfigure( (string) $previous_currency );
+		$gateway->setup_variables();
+
+		if ( ! $is_valid ) {
+			blue_media()->get_woocommerce_logger()->log_warning(
+				sprintf( '[request_carries_valid_autopay_return_hash] [rejected] [order_id: %s] [currency: %s]',
+					$order->get_id(),
+					$order_currency
+				) );
+		}
+
+		return $is_valid;
+	}
+
 	public function return_redirect_handler() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing parameter; no state is changed.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Routing parameter only; the order is authorised by request_may_access_order() below before any read of its key or any write.
 		if ( isset( $_GET['bm_gateway_return'] ) ) {
 			$order = null;
 
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing parameter; no state is changed.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Routing parameter only; authorised by request_may_access_order() below.
 			if ( isset( $_GET['key'] ) ) {
-				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing parameter; no state is changed.
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Routing parameter only; authorised by request_may_access_order() below.
 				$order_id = wc_get_order_id_by_order_key( sanitize_text_field( wp_unslash( $_GET['key'] ) ) );
 				$order    = wc_get_order( $order_id );
 				if ( $order instanceof WC_Order ) {
@@ -792,14 +989,33 @@ class Plugin extends Abstract_Ilabs_Plugin {
 				}
 			}
 
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing parameter; no state is changed.
-			if ( isset( $_GET['OrderID'] ) ) {
-				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing parameter; no state is changed.
+			// A bare, sequential `OrderID` proves nothing about who is asking, so it must
+			// never be enough on its own. Resolve it only as a fallback and let
+			// request_may_access_order() below decide whether this request may use it.
+			// `! instanceof` rather than `null ===`: wc_get_order() returns FALSE for an
+			// unresolvable key, and a stale `key` must still fall through to the OrderID
+			// branch instead of dead-ending the return.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Routing parameter only; authorised by request_may_access_order() below.
+			if ( ! $order instanceof WC_Order && isset( $_GET['OrderID'] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Routing parameter only; authorised by request_may_access_order() below.
 				$order = wc_get_order( absint( wp_unslash( $_GET['OrderID'] ) ) );
 				if ( $order instanceof WC_Order ) {
 					$init_params = $order->get_meta( 'bm_transaction_init_params' );
 					$order       = is_array( $init_params ) ? $order : null;
 				}
+			}
+
+			// Authorisation gate. Without it this handler is an unauthenticated oracle: it
+			// writes order meta and then redirects to an order-received URL that carries the
+			// order_key, so anyone able to guess an order id could harvest that key -- and
+			// with it the customer's full order details -- for every order in the shop.
+			if ( $order instanceof WC_Order && ! $this->request_may_access_order( $order ) ) {
+				blue_media()->get_woocommerce_logger()->log_error(
+					sprintf( '[return_redirect_handler] [refused: request not authorised for order] [order_id: %s]',
+						$order->get_id()
+					) );
+
+				return;
 			}
 
 			if ( $order ) {
@@ -831,21 +1047,134 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 	}
 
+	/**
+	 * Mark the order as failed when Autopay reports a BLIK-0 confirmation timeout.
+	 *
+	 * The order_key in the URL is the authorisation (this is a link the plugin itself
+	 * builds during the BLIK-0 flow), but a bearer token says only WHO may ask -- not
+	 * that the request makes sense for the order's current state. Without the guards
+	 * below, anyone holding a pay link (the customer, or whoever that link was
+	 * forwarded to) could replay it at any later time and force the order to `failed`,
+	 * including an order that has since been paid and completed. A merchant acting on
+	 * that status would be reacting to a state the customer, not the payment, produced.
+	 *
+	 * So the transition is narrowed to the situation it was written for: our own
+	 * gateway, an order that still needs payment, and an order that has not already
+	 * been settled by an ITN.
+	 *
+	 * @return void
+	 */
 	public function blik0_timeout_handler() {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- WooCommerce order key ($_GET['key']) acts as an unguessable per-order token; this URL is generated by the plugin itself during BLIK-0 flow and Autopay redirects back to it. WP nonce cannot be added to Autopay redirect URLs.
 		if ( isset( $_GET['key'] ) && isset( $_GET['blik0_timeout'] )
 		     && '1' === sanitize_key( wp_unslash( $_GET['blik0_timeout'] ) ) ) {
 			$order_id = wc_get_order_id_by_order_key( sanitize_text_field( wp_unslash( $_GET['key'] ) ) );
 			// phpcs:enable WordPress.Security.NonceVerification.Recommended
-			$order    = wc_get_order( $order_id );
-			if ( $order instanceof WC_Order ) {
-				$this->get_blue_media_gateway()
-				     ->update_order_status( $order,
-					     'failed',
-					     __( 'Autopay BLIK-0: Timed out while waiting for confirmation.',
-						     'platnosci-online-blue-media' ) );
-				$order->save();
+			$order = wc_get_order( $order_id );
+			if ( ! $order instanceof WC_Order ) {
+				return;
 			}
+
+			if ( 'bluemedia' !== $order->get_payment_method() ) {
+				return;
+			}
+
+			$gateway = $this->get_blue_media_gateway();
+
+			// The gateway registers itself from its own constructor, so it is null until
+			// WooCommerce has built the gateway list -- which has not happened on every
+			// request that can reach template_redirect. Calling into it unguarded is a
+			// fatal error on the customer's return page.
+			if ( ! $gateway instanceof Blue_Media_Gateway ) {
+				blue_media()->get_woocommerce_logger()->log_error(
+					sprintf(
+						'[blik0_timeout_handler] [refused: gateway not initialised] [order_id: %s]',
+						$order->get_id()
+					) );
+
+				return;
+			}
+
+			// Allow-list of the states a BLIK-0 confirmation timeout may transition FROM:
+			// the states in which this gateway is still waiting to be paid.
+			//
+			// needs_payment() is too narrow -- it covers only `pending` and `failed`,
+			// while a PENDING ITN moves the order to whatever
+			// `wc_payment_status_on_bm_pending` is set to (commonly `on-hold`), which is
+			// exactly where a genuinely abandoned BLIK-0 ends up. Using it meant a real
+			// timeout was never recorded on those shops.
+			//
+			// is_paid() is too wide -- it covers only `processing` and `completed`, so
+			// `cancelled` and `refunded` would stay reachable and a leaked order_key
+			// could drag a refunded order back to `failed`.
+			//
+			// Naming the states explicitly, and taking the waiting state from the shop's
+			// own setting rather than guessing it, keeps both ends closed.
+			// Resolve the waiting status for the ORDER's currency, not the currency that
+			// happens to be configured on this request. get_currency_aware_option() keys
+			// off the ambient context, and nothing reconfigures it here -- while
+			// ITN_Webhook_Handler DOES reconfigure to the order's currency before writing
+			// the status. On a shop with a per-currency
+			// `wc_payment_status_on_bm_pending` the two would disagree, and a timeout for
+			// a foreign-currency order would be refused again.
+			$currency_key = Settings_Manager::get_currency_option_key(
+				'wc_payment_status_on_bm_pending',
+				$order->get_currency()
+			);
+
+			$pending_status = (string) $gateway->get_option( $currency_key, '' );
+
+			if ( '' === $pending_status ) {
+				$pending_status = (string) $gateway->get_option( 'wc_payment_status_on_bm_pending', 'pending' );
+			}
+
+			$pending_status = str_replace( 'wc-', '', $pending_status );
+
+			$allowed_from = array_unique( array_filter( [ 'pending', 'failed', $pending_status ] ) );
+
+			if ( ! in_array( $order->get_status(), $allowed_from, true ) ) {
+				blue_media()->get_woocommerce_logger()->log_warning(
+					sprintf(
+						'[blik0_timeout_handler] [refused: status not awaiting payment] [order_id: %s] [status: %s] [allowed: %s]',
+						$order->get_id(),
+						$order->get_status(),
+						implode( ',', $allowed_from )
+					) );
+
+				return;
+			}
+
+			// An ITN already decided this payment's outcome; a client-side timeout must
+			// not overrule the authenticated notification that settled it. Only a
+			// TERMINAL status counts as decided: PENDING is precisely the state BLIK-0
+			// sits in while the customer is being asked to confirm on their phone
+			// (ITN_Webhook_Handler writes it, Payment_Status_Controller renders it as
+			// "check your device"), and the timeout this handler exists to record is the
+			// customer never confirming. Treating PENDING as settled would leave every
+			// genuine BLIK-0 timeout stuck in `pending` forever.
+			$itn_status = (string) $order->get_meta( 'bm_order_itn_status' );
+
+			if ( in_array(
+				$itn_status,
+				[ Blue_Media_Gateway::ITN_SUCCESS_STATUS_ID, Blue_Media_Gateway::ITN_FAILURE_STATUS_ID ],
+				true
+			) ) {
+				blue_media()->get_woocommerce_logger()->log_warning(
+					sprintf(
+						'[blik0_timeout_handler] [refused: ITN already resolved this order] [order_id: %s] [itn_status: %s]',
+						$order->get_id(),
+						$itn_status
+					) );
+
+				return;
+			}
+
+			$gateway->update_order_status(
+				$order,
+				'failed',
+				__( 'Autopay BLIK-0: Timed out while waiting for confirmation.', 'platnosci-online-blue-media' )
+			);
+			$order->save();
 		}
 	}
 

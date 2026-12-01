@@ -923,6 +923,11 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 
 		$client = new Client();
 
+		// Sanitized before hashing and sent as sanitized -- CustomerEmail is free text
+		// and `|` is the separator the Autopay hash joins field values with.
+		// See Transaction_Request_Builder::is_safe_hash_value().
+		$params = Transaction_Request_Builder::sanitize_params( $params );
+
 		$params = array_merge( $params, [
 			'Hash' => $this->hash_transaction_parameters(
 				$params ),
@@ -1746,22 +1751,14 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 		$original_order_received_url = $this->get_return_url( $order );
 		if ( $this->payment_on_account_page ) {
 			if ( ! is_user_logged_in() ) {
-				$signature = Payment_On_Account_Page::generate_signature( $order_id );
+				// Signed args include the expiry, so both URLs carry a time-limited,
+				// order_key-bound signature rather than a permanent order-id token.
+				$signed_args = Payment_On_Account_Page::build_signed_query_args( $order_id );
 
-				$order_received_url_filtered = add_query_arg(
-					[
-						'autopay_payment_on_account_page' => '1',
-						'sig'                             => $signature,
-						'order_id'                        => $order_id,
-					],
+				$order_received_url_filtered = add_query_arg( $signed_args,
 					$order_received_url_filtered );
 
-				$original_order_received_url = add_query_arg(
-					[
-						'autopay_payment_on_account_page' => '1',
-						'sig'                             => $signature,
-						'order_id'                        => $order_id,
-					],
+				$original_order_received_url = add_query_arg( $signed_args,
 					$original_order_received_url );
 			} else {
 				$order_received_url_filtered = add_query_arg(
@@ -1792,6 +1789,12 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 
 		$order->update_meta_data( 'autopay_order_received_url',
 			$order_received_url_filtered );
+
+		// When this payment attempt actually started. The Autopay-return hash proof is
+		// bound to a window around THIS moment, not around order creation: a merchant
+		// can mail a pay link for an order raised days earlier, and that return is just
+		// as genuine as one seconds after checkout.
+		$order->update_meta_data( 'bm_payment_initiated_at', time() );
 
 		$order->save();
 
@@ -1896,6 +1899,11 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 			'Title'         => (string) $order->get_id(),
 			'PaymentToken'  => base64_encode( $payment_token ),
 		];
+
+		// Sanitized before hashing and sent as sanitized -- CustomerEmail is free text
+		// and `|` is the separator the Autopay hash joins field values with.
+		// See Transaction_Request_Builder::is_safe_hash_value().
+		$params = Transaction_Request_Builder::sanitize_params( $params );
 
 		$params = array_merge( $params, [
 			'Hash' => $this->hash_transaction_parameters(
@@ -2398,6 +2406,11 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 			'Title'             => (string) $order->get_id(),
 			'AuthorizationCode' => $blik_authorization_code,
 		];
+
+		// Sanitized before hashing and sent as sanitized -- CustomerEmail is free text
+		// and `|` is the separator the Autopay hash joins field values with.
+		// See Transaction_Request_Builder::is_safe_hash_value().
+		$params = Transaction_Request_Builder::sanitize_params( $params );
 
 		$params = array_merge( $params, [
 			'Hash' => $this->hash_transaction_parameters(

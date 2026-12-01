@@ -33,6 +33,7 @@ defined( 'ABSPATH' ) || exit;
 use Ilabs\BM_Woocommerce\Data\Remote\Blue_Media\Client;
 use Ilabs\BM_Woocommerce\Gateway\Autopay_Payment_Protocol;
 use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
+use Ilabs\BM_Woocommerce\Gateway\Transaction_Request_Builder;
 use SimpleXMLElement;
 use WC_Order;
 
@@ -132,6 +133,11 @@ class Recurring_Api_Client {
 			Autopay_Payment_Protocol::FIELD_RECURRING_ACTION => $recurring_action,
 			Autopay_Payment_Protocol::FIELD_CLIENT_HASH => $client_hash,
 		];
+
+		// Sanitized before hashing and sent as sanitized -- CustomerEmail is free text
+		// and ClientHash comes off the wire; `|` is the separator the Autopay hash joins
+		// field values with. See Transaction_Request_Builder::is_safe_hash_value().
+		$params = Transaction_Request_Builder::sanitize_params( $params );
 
 		$params = array_merge( $params, [ 'Hash' => $this->gateway->hash_transaction_parameters( $params ) ] );
 
@@ -286,6 +292,8 @@ class Recurring_Api_Client {
 			'OrderID'   => $order_id,
 		];
 
+		// See Transaction_Request_Builder::is_safe_hash_value().
+		$params         = Transaction_Request_Builder::sanitize_params( $params );
 		$params['Hash'] = $this->gateway->hash_transaction_parameters( $params );
 
 		$raw = ( new Client() )->form_post(
@@ -395,6 +403,8 @@ class Recurring_Api_Client {
 			Autopay_Payment_Protocol::FIELD_CLIENT_HASH => $client_hash,
 		];
 
+		// See Transaction_Request_Builder::is_safe_hash_value().
+		$params         = Transaction_Request_Builder::sanitize_params( $params );
 		$params['Hash'] = $this->gateway->hash_transaction_parameters( $params );
 
 		// No BmHeader documented for this endpoint (see

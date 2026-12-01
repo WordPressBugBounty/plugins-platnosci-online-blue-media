@@ -186,6 +186,37 @@ class ITN_Webhook_Handler {
 		$transaction    = $transactions[0];
 		$all_fields_itn = array();
 
+		// Structural guard against a verify/act mismatch.
+		//
+		// The hash is computed by walking the transaction's children in DOCUMENT order
+		// (below), while every value this handler acts on is read BY ELEMENT NAME
+		// ($transaction->orderID, ->paymentStatus, ->amount, ...). Those are two
+		// different reads of the same document, and the protocol's own hashing rule
+		// ("w przypadku braku opcjonalnego parametru lub pustej wartosci nie nalezy
+		// uzywac separatora") means an EMPTY element contributes nothing to the hash --
+		// yet a name lookup still returns the FIRST element with that name.
+		//
+		// So without this check, an attacker holding one legitimately signed ITN could
+		// prepend an empty duplicate (e.g. <startAmount></startAmount>) and keep the
+		// hash valid while changing the value the code acts on. A genuine Autopay ITN
+		// never repeats a transaction field, so rejecting duplicates costs nothing and
+		// removes the whole class. The top level already applies the same rule to
+		// <hash> and <serviceID> via its own 1 !== count() checks.
+		$seen_field_names = array();
+
+		foreach ( $transaction as $field ) {
+			$field_name = $field->getName();
+
+			if ( isset( $seen_field_names[ $field_name ] ) ) {
+				return $this->itn_rejected(
+					'duplicate_transaction_field',
+					array( 'field' => $field_name )
+				);
+			}
+
+			$seen_field_names[ $field_name ] = true;
+		}
+
 		foreach ( $transaction as $field ) {
 			// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- Type hint for IDE.
 			/* @var SimpleXMLElement $field ITN transaction field. */

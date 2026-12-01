@@ -4,7 +4,7 @@ Tags: woocommerce, bluemedia, autopay
 Requires at least: 6.0
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 5.1.1
+Stable tag: 5.1.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,6 +46,13 @@ Autopay to moduł płatności umożliwiający realizację transakcji bezgotówko
 - Wtyczka WooCommerce – przetestowano na wersjach od 7.9.0 do 11.2.1
 - (opcjonalnie) [Flexible Subscriptions](https://wordpress.org/plugins/flexible-subscriptions/) – wymagana tylko, jeśli chcesz sprzedawać produkty subskrypcyjne z odnawianiem płatności kartą przez Autopay
 
+
+= Zgłaszanie podatności =
+
+Aby zgłosić podatność w zabezpieczeniach wtyczki Autopay dla WooCommerce, napisz na adres [plugins@autopay.eu](mailto:plugins@autopay.eu). Prosimy podać wersję wtyczki, której dotyczy problem, opis problemu oraz, jeśli są dostępne, kroki pozwalające go odtworzyć.
+
+Prosimy zachować szczegóły w prywatności i nie publikować ich na forum pomocy WordPress.org ani w publicznym zgłoszeniu na GitHubie.
+
 == Installation	 ==
 
 Zainstaluj wtyczkę w panelu administracyjnym Wordpress:
@@ -85,6 +92,9 @@ Wartości Identyfikatora serwisu oraz Klucza konfiguracyjnego są różne dla ś
 
 
 == Changelog ==
+
+### 5.1.2 (30.11.2026) ###
+* Bezpieczeństwo: usprawniono obsługę zamówień, przetwarzanie powiadomień o płatnościach oraz obsługę danych po stronie panelu administracyjnego. Zalecana niezwłoczna aktualizacja.
 
 ### 5.1.1 (26.11.2026) ###
 * Naprawiono: obsługę sklepów wielowalutowych — płatność jest teraz zawsze realizowana w walucie zamówienia, a metody płatności i ich ustawienia (w tym tryb Google Pay) dobierane do tej waluty. Wcześniej brana była waluta bazowa sklepu, przez co klient mógł zapłacić niewłaściwą kwotę albo jego płatność była odrzucana.

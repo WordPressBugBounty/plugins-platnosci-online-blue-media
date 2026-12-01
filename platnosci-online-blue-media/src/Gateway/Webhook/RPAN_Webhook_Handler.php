@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Logger;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Subscription_Store;
+use Ilabs\BM_Woocommerce\Gateway\Transaction_Request_Builder;
 use SimpleXMLElement;
 use WC_Order;
 
@@ -95,7 +96,21 @@ class RPAN_Webhook_Handler {
 			blue_media()->get_woocommerce_logger()->log_error(
 				'[RPAN_Webhook_Handler] [rejected: missing required field(s) in payload]'
 			);
-			$this->respond( $client_hash, self::NOT_CONFIRMED );
+			$this->respond_unauthenticated();
+
+			return;
+		}
+
+		// The ClientHash is about to be concatenated into a `|`-joined string that is
+		// then signed with the merchant private key ({@see Transaction_Request_Builder::hash()}).
+		// A value carrying the separator itself would let the sender decide how many
+		// FIELDS that signed string contains, not just what one field holds -- see
+		// respond()'s own note. A genuine Autopay ClientHash never contains it.
+		if ( ! Transaction_Request_Builder::is_safe_hash_value( $client_hash ) ) {
+			blue_media()->get_woocommerce_logger()->log_error(
+				'[RPAN_Webhook_Handler] [rejected: clientHash contains the hash field separator]'
+			);
+			$this->respond_unauthenticated();
 
 			return;
 		}
@@ -110,7 +125,7 @@ class RPAN_Webhook_Handler {
 					$this->mask_client_hash( $client_hash )
 				)
 			);
-			$this->respond( $client_hash, self::NOT_CONFIRMED );
+			$this->respond_unauthenticated();
 
 			return;
 		}
@@ -316,15 +331,53 @@ class RPAN_Webhook_Handler {
 	}
 
 	/**
+	 * Response for a payload this handler could NOT authenticate: structurally
+	 * incomplete, carrying a separator-bearing ClientHash, or failing the signature
+	 * check.
+	 *
+	 * Deliberately unsigned. {@see self::respond()} signs `serviceID|clientHash|confirmation`
+	 * with the merchant private key, and before this method existed both pre-authentication
+	 * branches reached it with a ClientHash taken straight off the wire -- which made this
+	 * endpoint an unauthenticated signing oracle: anyone could post a junk
+	 * `<recurringActivation>` carrying `clientHash = "A|B|C"` and read back
+	 * `sha256("ServiceID|A|B|C|NOTCONFIRMED|<private key>")`, i.e. a valid signature over a
+	 * field list of their own choosing. Both ITN and RPAN verify exactly that construction
+	 * (`ServiceID` first, then the message's own field values), so a forged ITN whose last
+	 * field value is literally `NOTCONFIRMED` would have verified -- marking any order paid.
+	 *
+	 * The rule this restores is the one ITN_Webhook_Handler and RPDN_Webhook_Handler already
+	 * follow: never put the private key to work on behalf of a message whose authenticity
+	 * has not been established. Autopay's documented retry schedule resends on a 4xx, so a
+	 * genuine notification is not lost by refusing to answer an unverifiable one.
+	 */
+	private function respond_unauthenticated(): void {
+		header( 'HTTP/1.0 400 Bad Request' );
+	}
+
+	/**
 	 * Build and echo the `confirmationList` XML response. Schema and hash field order
 	 * confirmed against the documented RPAN response — see the class docblock. There is
 	 * no `<reason>` element in this schema (confirmed absent, not merely unconfirmed).
+	 *
+	 * Only ever reached for an authenticated message, so `$client_hash` here is a value
+	 * that was covered by a signature we verified — see {@see self::respond_unauthenticated()}
+	 * for why that ordering is load-bearing. The separator guard below is belt-and-braces
+	 * for any future caller.
 	 *
 	 * @param string $client_hash ClientHash being confirmed (masked in logs, not in
 	 *                            the response itself — Autopay needs the real value).
 	 * @param string $confirmation self::CONFIRMED or self::NOT_CONFIRMED.
 	 */
 	private function respond( string $client_hash, string $confirmation ): void {
+		if ( ! Transaction_Request_Builder::is_safe_hash_value( $client_hash ) ) {
+			blue_media()->get_woocommerce_logger()->log_error(
+				'[RPAN_Webhook_Handler] [refused to sign a response for a separator-bearing clientHash]'
+			);
+			$this->respond_unauthenticated();
+
+			return;
+		}
+
 		$service_id = (string) $this->gateway->get_service_id();
 
 		$response_hash = $this->gateway->hash_transaction_parameters( [ $service_id, $client_hash, $confirmation ] );

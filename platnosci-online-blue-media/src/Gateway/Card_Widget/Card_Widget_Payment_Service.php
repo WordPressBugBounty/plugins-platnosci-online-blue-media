@@ -16,6 +16,7 @@ use Ilabs\BM_Woocommerce\Data\Remote\Blue_Media\Client;
 use Ilabs\BM_Woocommerce\Gateway\Autopay_Payment_Protocol;
 use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
 use Ilabs\BM_Woocommerce\Gateway\Continue_Transaction\Continue_Transaction_Response_Xml_Parser;
+use Ilabs\BM_Woocommerce\Gateway\Transaction_Request_Builder;
 use Isolated\BlueMedia\Ilabs\Ilabs_Plugin\Woocommerce_Logger;
 use WC_Order;
 
@@ -80,12 +81,17 @@ final class Card_Widget_Payment_Service {
 
 		$payment_token_param = $this->normalize_payment_token_for_param( $payment_token_input );
 
-		$params = $this->build_transaction_params(
-			$order,
-			$amount_string,
-			$service_id,
-			$payment_token_param,
-			$order_id_override
+		// Sanitized before hashing and sent as sanitized -- CustomerEmail is free text
+		// and `|` is the separator the Autopay hash joins field values with. See
+		// Transaction_Request_Builder::is_safe_hash_value().
+		$params = Transaction_Request_Builder::sanitize_params(
+			$this->build_transaction_params(
+				$order,
+				$amount_string,
+				$service_id,
+				$payment_token_param,
+				$order_id_override
+			)
 		);
 
 		$params_with_hash = array_merge(

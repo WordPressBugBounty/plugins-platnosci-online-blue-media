@@ -200,10 +200,9 @@ class Async_Request implements Controller_Interface {
 				$this->execute_request();
 			} );
 
-		add_action( 'wp_ajax_nopriv_' . self::AJAX_ACTION_NAME,
-			function () {
-				$this->execute_request();
-			} );
+		// No wp_ajax_nopriv_ counterpart on purpose: this endpoint requires
+		// manage_woocommerce, so an anonymous registration would only widen the
+		// attack surface without ever succeeding.
 	}
 
 	public static function generate_nonce(): string {

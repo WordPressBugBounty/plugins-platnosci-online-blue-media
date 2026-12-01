@@ -337,10 +337,11 @@ class Currency {
 
 	private function generate_nonce( string $unique_id ): string {
 		$nonce = wp_create_nonce( 'autopay_currency_edit_' . $unique_id );
+		// Log the nonce ACTION only; the nonce value itself is a credential and this
+		// log is collected into the downloadable support ZIP.
 		blue_media()->get_woocommerce_logger()->log_debug(
-			sprintf( '[generate nonce] [%s] [%s]',
-				'autopay_currency_edit_' . $unique_id,
-				$nonce
+			sprintf( '[generate nonce] [%s]',
+				'autopay_currency_edit_' . $unique_id
 			) );
 
 		return $nonce;
@@ -376,14 +377,17 @@ class Currency {
 				$private_key      = blue_media()->get_autopay_option( 'private_key' );
 				$test_private_key = blue_media()->get_autopay_option( 'test_private_key' );
 
+				// Never log the private keys themselves: they are the sole authentication
+				// factor for the ITN webhook, and this log is collected into the support
+				// ZIP. A one-way fingerprint is enough to correlate credentials.
 				blue_media()->get_woocommerce_logger()->log_debug(
 					sprintf( '[Currency] [migrate] [migrate_4_5 matched options: %s]',
 						wp_json_encode( [
-							'whitelabel'       => $whitelabel,
-							'service_id'       => $service_id,
-							'test_service_id'  => $test_service_id,
-							'private_key'      => $private_key,
-							'test_private_key' => $test_private_key,
+							'whitelabel'                   => $whitelabel,
+							'service_id'                   => $service_id,
+							'test_service_id'              => $test_service_id,
+							'private_key_fingerprint'      => '' !== (string) $private_key ? substr( sha1( (string) $private_key ), 0, 8 ) : 'empty',
+							'test_private_key_fingerprint' => '' !== (string) $test_private_key ? substr( sha1( (string) $test_private_key ), 0, 8 ) : 'empty',
 						] ),
 					) );
 
@@ -426,6 +430,13 @@ class Currency {
 			$currency_code = $this->get_from_params( 'currency_code', $params );
 			$action        = $this->get_from_params( 'action', $params );
 
+			// Consistent with the other settings handlers (Css_Editor::handle_save(),
+			// Importer::handle_import(), Async_Request::execute_request()): the nonce
+			// proves intent, the capability proves authority. Both are required.
+			if ( ! current_user_can( 'manage_woocommerce' ) ) {
+				throw new Exception( 'Insufficient permissions' );
+			}
+
 			if ( ! $request_id ) {
 				throw new Exception( 'Request id can not be empty' );
 			}
@@ -435,9 +446,8 @@ class Currency {
 			}
 
 			blue_media()->get_woocommerce_logger()->log_debug(
-				sprintf( '[verify nonce] [%s] [%s]',
-					"autopay_currency_edit_{$nonce}_$request_id",
-					$nonce
+				sprintf( '[verify nonce] [action: %s]',
+					"autopay_currency_edit_$request_id"
 				) );
 
 			if ( ! wp_verify_nonce( $nonce,

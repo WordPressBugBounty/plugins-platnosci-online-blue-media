@@ -141,6 +141,11 @@ class Gateway_List_Service {
 			'Language'   => $language,
 		);
 
+		// See Transaction_Request_Builder::is_safe_hash_value(). No field here is
+		// customer-controlled today; applied for uniformity, so every signing site in
+		// the codebase reads the same and none becomes the exception later.
+		$params = Transaction_Request_Builder::sanitize_params( $params );
+
 		$params_hash = $this->gateway->hash_transaction_parameters(
 			$params,
 		);

@@ -6,7 +6,7 @@ Requires PHP: 7.4
 Tested up to: 7.1
 WC requires at least: 7.9
 WC tested up to: 11.2.1
-Stable tag: 5.1.1
+Stable tag: 5.1.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,6 +52,13 @@ Autopay is a payment module that enables cashless transactions in a shop based o
 - PHP version min. `7.4`
 - (optional) [Flexible Subscriptions](https://wordpress.org/plugins/flexible-subscriptions/) - required only if you want to sell subscription products with card payment renewals through Autopay
 
+
+= Reporting a security vulnerability =
+
+To report a security vulnerability in the Autopay for WooCommerce plugin, email [plugins@autopay.eu](mailto:plugins@autopay.eu). Please include the affected plugin version, a description of the issue and, if available, steps to reproduce it.
+
+Please keep the details private and avoid posting them on the WordPress.org support forum or in a public GitHub issue.
+
 == Installation	 ==
 
 Install the plugin via the WordPress admin panel:
@@ -87,6 +94,9 @@ The values of the Service ID and Configuration Key are different for the test an
 
 
 == Changelog ==
+
+### 5.1.2 (30.11.2026) ###
+* Security: improved order handling, payment notification processing and admin-side data handling. Immediate update is recommended.
 
 ### 5.1.1 (26.11.2026) ###
 * Fixed: multi-currency support — a payment is now always made in the currency of the order, with the payment methods and their settings (including the Google Pay mode) matched to that currency. Previously the store's base currency was used, so a customer could be charged the wrong amount or have the payment rejected.

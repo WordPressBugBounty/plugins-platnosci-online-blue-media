@@ -1,0 +1,84 @@
+.autopay-vas .row {
+	 display: flex;
+	 flex-wrap: wrap;
+	 gap: 15px;
+	 max-width: 1300px;
+	 width: 100%;
+}
+ .autopay-vas .row > div {
+	 flex: 0 0 calc(100% / 3 - 10px);
+	 max-width: calc(100% / 3 - 10px);
+}
+ @media screen and (max-width: 872px) {
+	 .autopay-vas .row > div {
+		 flex: 0 0 calc(50% - 10px);
+		 max-width: unset;
+	}
+}
+ @media screen and (max-width: 571px) {
+	 .autopay-vas .row > div {
+		 flex: 0 0 calc(50% - 10px);
+		 max-width: unset;
+	}
+}
+ @media screen and (max-width: 450px) {
+	 .autopay-vas .row > div {
+		 flex: 0 0 100%;
+		 max-width: unset;
+	}
+}
+ .autopay-vas .row > div .card {
+	 display: flex;
+	 flex-direction: column;
+	 align-items: center;
+	 border: 0px none;
+	 border-radius: 20px;
+	 cursor: pointer;
+	 height: 100%;
+	 margin: 0;
+	 min-width: unset;
+	 padding: 0;
+}
+ .autopay-vas .row > div .card a {
+	 color: #3c3c46;
+	 font-size: 1rem;
+	 text-decoration: none;
+}
+ .autopay-vas .row > div .card-header {
+	 border: 0 none;
+	 border-radius: 24px;
+	 font-weight: normal;
+	 padding: 24px 0px;
+	 text-align: center;
+	 width: 100%;
+}
+ .autopay-vas .row > div .card-header img {
+	 border-style: none;
+	 max-height: 50px;
+	 vertical-align: middle;
+}
+ .autopay-vas .row > div .card-body {
+	 min-height: 1px;
+	 padding: 1.25rem;
+}
+ .autopay-vas .row > div .card-title {
+	 font-size: 1.125rem;
+	 font-weight: 600;
+	 margin: 0.65rem 0 1.25rem 0;
+}
+ .autopay-vas .row > div .card-text {
+	 font-weight: 400;
+	 margin: 0 0 1rem 0;
+}
+ .autopay-vas .row > div .card .small {
+	 font-size: 80%;
+}
+ .autopay-vas .row > div .card .text-lowercase {
+	 text-transform: lowercase;
+}
+ .autopay-vas .row > div .card .text-right {
+	 text-align: right;
+}
+ .autopay-vas .row > div .card .mt-4 {
+	 margin-top: 1.5rem;
+}
