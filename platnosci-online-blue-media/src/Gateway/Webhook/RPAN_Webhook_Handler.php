@@ -10,6 +10,7 @@ namespace Ilabs\BM_Woocommerce\Gateway\Webhook;
 defined( 'ABSPATH' ) || exit;
 
 use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Channel_Registry;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Logger;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Subscription_Store;
 use Ilabs\BM_Woocommerce\Gateway\Transaction_Request_Builder;
@@ -166,11 +167,10 @@ class RPAN_Webhook_Handler {
 			return;
 		}
 
-		if ( Blue_Media_Gateway::CARD_RECURRING_CHANNEL !== $channel ) {
-			// Everything above is protocol-level confirmation (hash + content match) —
-			// this and the checks below are OUR OWN business rules layered on top, so
-			// they still respond CONFIRMED (the message itself is authentic) while
-			// simply not acting on it locally. Etap 1 only handles card recurring (1503).
+		if ( ! Recurring_Channel_Registry::is_known( $channel ) ) {
+			// An authentic RPAN for a channel we don't act on locally still gets
+			// CONFIRMED (the message itself is valid); we just skip our own
+			// business rules for it, fail-closed rather than guessing.
 			blue_media()->get_woocommerce_logger()->log_warning(
 				sprintf( '[RPAN_Webhook_Handler] [unsupported channel, ignored] [gateway_id: %d]', $channel )
 			);
@@ -218,6 +218,22 @@ class RPAN_Webhook_Handler {
 			$this->respond( $client_hash, self::CONFIRMED );
 
 			return;
+		}
+
+		// Diagnostic only: logs when the channel we initiated differs from the one
+		// RPAN reports as activated. The signed RPAN's own GatewayID is always what
+		// gets saved -- this never rejects the RPAN or changes that outcome.
+		$init_params       = $order->get_meta( 'bm_transaction_init_params' );
+		$initiated_channel = is_array( $init_params ) ? (int) ( $init_params['GatewayID'] ?? 0 ) : 0;
+
+		if ( $initiated_channel > 0 && $initiated_channel !== $channel ) {
+			( new Recurring_Logger() )->warning( 'rpan_channel_mismatch', [
+				'order_id'          => $order_id,
+				'subscription_id'   => $subscription->get_id(),
+				'initiated_channel' => $initiated_channel,
+				'actual_channel'    => $channel,
+				'client_hash'       => $client_hash,
+			] );
 		}
 
 		$this->store->save_activation( $subscription, $client_hash, $channel, $currency, $service_id, $environment );

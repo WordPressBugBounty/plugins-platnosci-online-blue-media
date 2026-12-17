@@ -18,6 +18,22 @@ class Payment_Status_Response_Value_Object implements Response_Interface {
 	const STATUS_WAIT = 'wait';
 
 	/**
+	 * The request could not be verified, so this endpoint simply does not know what
+	 * happened to the payment.
+	 *
+	 * Deliberately NOT self::STATUS_ERROR. A failed verification says something about
+	 * the REQUEST, not about the payment -- the payment's outcome is decided solely by
+	 * the ITN from Autopay. Answering such a request with STATUS_ERROR made both
+	 * checkouts render "Payment failed" over a payment that was being confirmed
+	 * normally (AP-192).
+	 *
+	 * Clients must treat it as "status unknown": show it in the neutral/process style,
+	 * never as a failure, and hand the customer over to the order-received page, which
+	 * is the authority on the real status.
+	 */
+	const STATUS_UNKNOWN = 'status_unknown';
+
+	/**
 	 * @var string
 	 */
 	private $status;
@@ -101,6 +117,21 @@ class Payment_Status_Response_Value_Object implements Response_Interface {
 			'order_received_url'                => $this->order_received_url,
 			'continue_transaction_redirect_url' => (string) $this->continue_transaction_redirect_url,
 		];
+	}
+
+	/**
+	 * Message for {@see self::STATUS_UNKNOWN}.
+	 *
+	 * Same msgid as the `default:` arm of get_message_by_itn_status_id() below -- it is
+	 * already translated in every locale this plugin ships, and it is accurate here:
+	 * the confirmation is exactly what is still missing when a request cannot be
+	 * verified.
+	 *
+	 * @return string
+	 */
+	public static function get_unknown_status_message(): string {
+		return __( 'Waiting for transaction confirmation.',
+			'platnosci-online-blue-media' );
 	}
 
 	public static function get_message_by_itn_status_id( string $itn_status_id ): string {

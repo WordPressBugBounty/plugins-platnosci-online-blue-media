@@ -9,14 +9,17 @@ namespace Ilabs\BM_Woocommerce\Gateway;
 
 defined( 'ABSPATH' ) || exit;
 
-use Exception;
-use Ilabs\BM_Woocommerce\Domain\Model\White_Label\Config;
 use Ilabs\BM_Woocommerce\Domain\Model\White_Label\v3\Gateway_List_Response;
 use Ilabs\BM_Woocommerce\Domain\Model\White_Label\v3\View_Model\View_Model_Group;
 use Ilabs\BM_Woocommerce\Domain\Model\White_Label\v3\View_Model\View_Model_Group_Factory;
 use Ilabs\BM_Woocommerce\Domain\Model\White_Label\v3\Gateway as View_Model_Gateway;
+use Ilabs\BM_Woocommerce\Domain\Service\Gateway_List\Channel_Order_Service;
 use Ilabs\BM_Woocommerce\Domain\Service\Settings\Settings_Manager;
 use Ilabs\BM_Woocommerce\Gateway\Currency\Payment_Currency_Context;
+use Ilabs\BM_Woocommerce\Gateway\Rendering\Bank_Tile_Renderer;
+use Ilabs\BM_Woocommerce\Gateway\Rendering\Channel_Item_Renderer;
+use Ilabs\BM_Woocommerce\Gateway\Rendering\Channel_List_Renderer;
+use Ilabs\BM_Woocommerce\Gateway\Rendering\Checkout_Script_Registrar;
 use Ilabs\BM_Woocommerce\Helpers\Autopay_Urls;
 
 /**
@@ -39,6 +42,13 @@ class Payment_Channel_Renderer {
 	private ?string $blik_inline_template = null;
 
 	/**
+	 * Cached HTML snippet for inline BLIK Recurring form.
+	 *
+	 * @var string|null
+	 */
+	private ?string $blik_recurring_inline_template = null;
+
+	/**
 	 * Cached Google Pay inline template/data.
 	 *
 	 * @var string|null
@@ -53,12 +63,20 @@ class Payment_Channel_Renderer {
 	private ?string $card_widget_inline_template = null;
 
 	/**
+	 * Shared channel ordering/slugging logic (also used by Checkout Blocks).
+	 *
+	 * @var Channel_Order_Service
+	 */
+	private Channel_Order_Service $channel_order_service;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Blue_Media_Gateway $gateway The main Autopay gateway instance.
 	 */
 	public function __construct( Blue_Media_Gateway $gateway ) {
-		$this->gateway = $gateway;
+		$this->gateway               = $gateway;
+		$this->channel_order_service = new Channel_Order_Service();
 	}
 
 	/**
@@ -69,7 +87,7 @@ class Payment_Channel_Renderer {
 	 *
 	 * @return void
 	 */
-	public function render_channels_v3(
+	public function render_channels_v3( // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- pre-existing legacy/back-compat trailing parameter; out of scope for AP-180-1.
 		Gateway_List_Response $gateway_list_response,
 		array $temporary_ignore_this_param = array()
 	) {
@@ -77,207 +95,65 @@ class Payment_Channel_Renderer {
 			$gateway_list_response,
 			true
 		);
-		$group_arr = $this->sort_groups_by_saved_order( $group_arr );
+		$group_arr = $this->channel_order_service->sort_groups( $group_arr );
 		$group_arr = $this->remove_google_pay_channel_when_terms_disabled( $group_arr );
 		$group_arr = $this->apply_special_gateway_descriptions( $group_arr );
 
+		// Single source of truth for gateway IDs/timer config referenced by front.js --
+		// must run before front.js is printed (it's enqueued in_footer); this render
+		// always happens earlier, in the page body.
+		( new Checkout_Script_Registrar( $this->gateway ) )->localize_config();
+
 		blue_media()->get_woocommerce_logger( 'bm_debug_group_arr' )->log_debug(
-			sprintf( '$group_arr: %s', wp_json_encode( $group_arr ) )
+			sprintf( '$group_arr: %s', wp_json_encode( $this->summarize_groups_for_logging( $group_arr ) ) )
 		);
 
-		$payment_names = array();
-		foreach ( $group_arr as $group ) {
-			$payment_names[] = $group->getTitle();
-		}
+		( new Channel_List_Renderer(
+			new Channel_Item_Renderer(),
+			new Bank_Tile_Renderer()
+		) )->render( $group_arr );
+	}
 
-		echo '<div class="payment_box payment_method_bacs">';
-		// Use configured description. If it contains {methods} token, replace with available methods list.
-		$description_text = $this->gateway->description;
-		if ( false !== strpos( (string) $description_text, '{methods}' ) ) {
-			$description_text = str_replace(
-				'{methods}',
-				implode( ', ', $payment_names ),
-				(string) $description_text
-			);
-		}
-		echo wp_kses_post( wpautop( wptexturize( $description_text ) ) );
-		echo '</div>';
-		echo '<div class="payment_box payment_method_bacs">';
-		echo '<div class="bm-payment-channels-wrapper">';
+	/**
+	 * Build a plain-array summary of view-model groups for debug logging.
+	 *
+	 * `View_Model_Group`/`Gateway` expose only private properties behind getters, so
+	 * `wp_json_encode()`-ing them directly yields empty `{}` entries -- this pulls out
+	 * just the fields useful for diagnosing which channels actually reached the
+	 * renderer (e.g. confirming a recurring channel was filtered out upstream).
+	 *
+	 * @param View_Model_Group[] $groups The groups to summarize.
+	 *
+	 * @return array<int, array{title: string, gateways: array<int, array{gateway_id: int, name: string}>}>
+	 */
+	private function summarize_groups_for_logging( array $groups ): array {
+		$summary = [];
 
-		$channels_list_class = sprintf(
-			'woocommerce-shipping-methods bm-%d',
-			wp_rand( 0, 1000 )
-		);
-
-		printf(
-			'<ul id="shipping_method" class="%s">',
-			esc_attr( $channels_list_class )
-		);
-
-		// Iterate over groups and render each payment channel.
-		foreach ( $group_arr as $group ) {
-			// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- Type hint for IDE.
-			/* @var View_Model_Group $group */
-			$group_slug       = $this->get_group_slug( $group );
-			$expandable_group = $group->isToggled();
-
-			if ( empty( $group->getGateways() ) ) {
+		foreach ( $groups as $group ) {
+			if ( ! $group instanceof View_Model_Group ) {
 				continue;
 			}
 
-			printf(
-				"<div class='bm-group-%s%s' data-slug='%s'><li><ul>",
-				esc_attr( $group_slug ),
-				$expandable_group ? ' bm-group-expandable' : '',
-				esc_attr( $group_slug )
-			);
-
-			if ( $expandable_group ) {
-				printf(
-					'<li class="bm-payment-channel-group-item">
-						<label for="bm-gateway-bank-group">
-							<input type="radio" name="bm-payment-channel-group" id="bm-gateway-bank-group" >
-							<img src="%s" class="bm-payment-channel-group-method-logo">
-							<p class="bm-payment-channel-group-method-name">%s</p>
-						</label>
-						<span class="bm-payment-channel-method-desc">
-						<span>
-						<span class="payment-method-description">%s</span>
-						</span>
-					</span>
-				</li>',
-					esc_url( $group->getIconUrl() ),
-					esc_html( $group->getTitle() ),
-					// Group short description comes from the same Autopay API field family as gateway description; may contain HTML markup.
-					wp_kses_post( (string) $group->getShortDescription() ),
-				);
-
-				echo '<div class="bm-group-expandable-wrapper">';
-			}
-
-			foreach ( $group->getGateways() as $item ) {
-				$special_class = '';
-				if ( $item->getGatewayID() === Blue_Media_Gateway::APPLE_PAY_CHANNEL ) {
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plugin-generated inline script element; not user input.
-					echo Config::get_applepay_check_script();
-					$special_class = 'bm-apple-pay';
+			$gateways = [];
+			foreach ( $group->getGateways() as $gateway ) {
+				if ( ! $gateway instanceof View_Model_Gateway ) {
+					continue;
 				}
 
-				$inline_html = $item->getInlineHtml();
-
-				printf(
-					'<li class="bm-payment-channel-item %s %s">
-						<label class="bm-payment-channel-label" for="bm-gateway-id-%s">
-							<input type="radio" name="bm-payment-channel" onclick="addCurrentClass(this)" data-index="0" id="bm-gateway-id-%s" value="%s" class="%s">
-							<img src="%s" class="bm-payment-channel-method-logo">
-							<p class="bm-payment-channel-method-name">%s</p>
-						</label>
-						<span class="bm-payment-channel-method-desc">',
-					'',
-					esc_attr( $special_class ),
-					esc_attr( $item->getGatewayID() ),
-					esc_attr( $item->getGatewayID() ),
-					esc_attr( $item->getGatewayID() ),
-					$expandable_group ? 'bm-payment-channel-group-in-group' : '',
-					esc_url( $item->getIconUrl() ),
-					esc_html( $item->getName() ),
-				);
-
-				if ( null !== $inline_html ) {
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plugin-generated template HTML set via setInlineHtml(); never contains user input.
-					echo $inline_html;
-				} else {
-					// Gateway description may contain HTML markup (e.g. BNPL BLIK's <div class="payway_desc">) sent by the Autopay API for styling; wp_kses_post() allows it through a safe whitelist instead of escaping it to literal text.
-					echo wp_kses_post( (string) $item->getDescription() );
-				}
-
-				echo '</span></li>';
+				$gateways[] = [
+					'gateway_id' => $gateway->getGatewayID(),
+					'name'       => $gateway->getName(),
+				];
 			}
-			if ( $expandable_group ) {
-				echo '</div>';
-			}
-			printf( '</li></ul></div>' );
+
+			$summary[] = [
+				'title'    => $group->getTitle(),
+				'gateways' => $gateways,
+			];
 		}
 
-		echo '<input type="hidden" name="bm_standard_checkout" value="1">';
-		echo '</ul></div>';
-
-		echo '</div>';
-
-		?>
-
-		<script>
-			<?php
-			if ( 'yes' === $this->gateway->get_option(
-				'compatibility_with_live_update_checkout',
-				'no'
-			) ) :
-				?>
-			BmTimerValue = 1500;
-			<?php else : ?>
-			BmTimerValue = 0;
-			<?php endif; ?>
-
-			jQuery(document).ready(function () {
-				clearTimeout(bm_global_timer)
-
-				var isBlueMediaSelected = jQuery('#payment_method_bluemedia').is(':checked');
-
-				if (isBlueMediaSelected) {
-					BmDeactivateNewOrderButton()
-				}
-
-				blueMediaRadioHide();
-
-				bm_global_timer = setTimeout(function () {
-					bm_global_update_checkout_in_progress = 0;
-					blueMediaRadioTest();
-				}, BmTimerValue);
-
-			});
-
-			jQuery("input[name='payment_method']").on("click touchstart", function () {
-				var radioButtons = jQuery("input[name='payment_method']");
-				for (var i = 0; i < radioButtons.length; i++) {
-					if (!radioButtons[i].checked || radioButtons[i].id === "payment_method_bluemedia") {
-						continue;
-					}
-					BmActivateNewOrderButton()
-					BmDeselectGroupedLi()
-				}
-
-				jQuery("input[id='payment_method_bluemedia']").on("click", function () {
-					jQuery(".payment_box").find("input[type='radio']").prop("checked", false);
-					jQuery(".payment_box").find("li").removeClass("selected");
-					BmDeactivateNewOrderButton()
-				});
-
-				clearTimeout(bm_global_timer);
-				bm_global_timer = setTimeout(function () {
-					bm_global_update_checkout_in_progress = 0;
-					blueMediaRadioTest();
-				}, BmTimerValue);
-
-				jQuery('#payment_method_bluemedia').on('click', function () {
-
-					clearTimeout(bm_global_timer);
-					bm_global_timer = setTimeout(function () {
-						bm_global_update_checkout_in_progress = 0;
-						blueMediaRadioShow();
-					}, BmTimerValue);
-
-				});
-
-				jQuery('ul.wc_payment_methods > li.wc_payment_method:not(.payment_method_bluemedia)').on('click', function () {
-					blueMediaRadioHide();
-				});
-			});
-
-		</script>
-		<?php
+		return $summary;
 	}
-
 
 	/**
 	 * Render payment channels for the WooCommerce admin panel.
@@ -290,7 +166,7 @@ class Payment_Channel_Renderer {
 		Gateway_List_Response $gateway_list_response
 	) {
 		$group_arr = ( new View_Model_Group_Factory() )->create( $gateway_list_response );
-		$group_arr = $this->sort_groups_by_saved_order( $group_arr );
+		$group_arr = $this->channel_order_service->sort_groups( $group_arr );
 
 		echo '<ul id="shipping_method" class="woocommerce-shipping-methods payment_box payment_box_wpadmin payment_method_bacs bm-payment-channels__wrapper">';
 
@@ -299,19 +175,19 @@ class Payment_Channel_Renderer {
 			// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- Type hint for IDE.
 			/* @var View_Model_Group $group */
 			$expandable_group = $group->isToggled();
-			$group_slug       = $this->get_group_slug( $group );
+			$group_slug       = $this->channel_order_service->get_group_slug( $group );
 
 			if ( empty( $group->getGateways() ) ) {
 				continue;
 			}
 
-			if ( $this->is_split_group( $group ) ) {
+			if ( $this->channel_order_service->is_split_group( $group ) ) {
 				foreach ( $group->getGateways() as $gateway ) {
 					if ( ! $gateway instanceof View_Model_Gateway ) {
 						continue;
 					}
 
-					$gateway_slug = $this->get_gateway_slug( $gateway );
+					$gateway_slug = $this->channel_order_service->get_gateway_slug( $gateway );
 
 					printf(
 						"<li class='bm-payment-channel bm-group-%s' data-slug='%s'><ul class='bm-payment-channel__wrapper'>",
@@ -371,128 +247,6 @@ class Payment_Channel_Renderer {
 	}
 
 	/**
-	 * Apply saved drag-and-drop ordering to view-model groups.
-	 *
-	 * @param View_Model_Group[] $groups The groups to sort.
-	 *
-	 * @return View_Model_Group[]
-	 */
-	private function sort_groups_by_saved_order( array $groups ): array {
-		$saved_order = $this->get_saved_group_order();
-
-		if ( empty( $saved_order ) || empty( $groups ) ) {
-			return $groups;
-		}
-
-		$slug_to_group      = array();
-		$gateway_pref_order = array();
-
-		foreach ( $groups as $group ) {
-			if ( ! $group instanceof View_Model_Group ) {
-				continue;
-			}
-
-			$group_slug                   = $this->get_group_slug( $group );
-			$slug_to_group[ $group_slug ] = $group;
-
-			if ( $this->is_split_group( $group ) ) {
-				foreach ( $group->getGateways() as $gateway ) {
-					if ( ! $gateway instanceof View_Model_Gateway ) {
-						continue;
-					}
-					$slug_to_group[ $this->get_gateway_slug( $gateway ) ] = $group;
-				}
-			}
-		}
-
-		$sorted = array();
-		$added  = array();
-
-		foreach ( $saved_order as $slug ) {
-			if ( isset( $slug_to_group[ $slug ] ) ) {
-				$group      = $slug_to_group[ $slug ];
-				$group_slug = $this->get_group_slug( $group );
-
-				if ( $this->is_split_group( $group ) && 0 === strpos(
-					$slug,
-					'gateway-'
-				) ) {
-					$gateway_pref_order[ $group_slug ][] = $slug;
-				}
-
-				if ( isset( $added[ $group_slug ] ) ) {
-					continue;
-				}
-
-				$sorted[]             = $group;
-				$added[ $group_slug ] = true;
-			}
-		}
-
-		foreach ( $groups as $group ) {
-			if ( ! $group instanceof View_Model_Group ) {
-				continue;
-			}
-			$group_slug = $this->get_group_slug( $group );
-			if ( isset( $added[ $group_slug ] ) ) {
-				continue;
-			}
-			$sorted[]             = $group;
-			$added[ $group_slug ] = true;
-		}
-
-		// Reorder gateways inside split groups according to saved preferences.
-		foreach ( $sorted as $group ) {
-			if ( ! $group instanceof View_Model_Group ) {
-				continue;
-			}
-			if ( ! $this->is_split_group( $group ) ) {
-				continue;
-			}
-
-			$gateways = $group->getGateways();
-			if ( empty( $gateways ) ) {
-				continue;
-			}
-
-			$gateway_map = array();
-			foreach ( $gateways as $gateway ) {
-				if ( ! $gateway instanceof View_Model_Gateway ) {
-					continue;
-				}
-				$gateway_map[ $this->get_gateway_slug( $gateway ) ] = $gateway;
-			}
-
-			$ordered    = array();
-			$group_slug = $this->get_group_slug( $group );
-
-			if ( isset( $gateway_pref_order[ $group_slug ] ) ) {
-				foreach ( $gateway_pref_order[ $group_slug ] as $slug ) {
-					if ( isset( $gateway_map[ $slug ] ) ) {
-						$ordered[] = $gateway_map[ $slug ];
-						unset( $gateway_map[ $slug ] );
-					}
-				}
-			}
-
-			foreach ( $gateways as $gateway ) {
-				if ( ! $gateway instanceof View_Model_Gateway ) {
-					continue;
-				}
-				$slug = $this->get_gateway_slug( $gateway );
-				if ( isset( $gateway_map[ $slug ] ) ) {
-					$ordered[] = $gateway_map[ $slug ];
-					unset( $gateway_map[ $slug ] );
-				}
-			}
-
-			$group->setGateways( $ordered );
-		}
-
-		return $sorted;
-	}
-
-	/**
 	 * Remove Google Pay from the classic checkout channel list when the store does not
 	 * show the WooCommerce terms checkbox (Google Pay must not be offered without it).
 	 *
@@ -540,6 +294,10 @@ class Payment_Channel_Renderer {
 			$blik_html = $this->get_blik_inline_template();
 		}
 
+		// BLIK Recurring always takes the code in checkout (never a redirect), so
+		// this is computed unconditionally, unlike $blik_html above.
+		$blik_recurring_html = $this->get_blik_recurring_inline_template();
+
 		$gpay_html = '';
 		if ( $this->gateway->should_offer_google_pay_on_checkout() && $this->is_inline_gpay_enabled() ) {
 			$gpay_html = $this->get_gpay_inline_template();
@@ -558,6 +316,10 @@ class Payment_Channel_Renderer {
 
 				if ( '' !== $blik_html && (int) $gateway->getGatewayID() === Blue_Media_Gateway::BLIK_0_CHANNEL ) {
 					$gateway->setInlineHtml( $blik_html );
+				}
+
+				if ( '' !== $blik_recurring_html && (int) $gateway->getGatewayID() === Blue_Media_Gateway::BLIK_RECURRING_CHANNEL ) {
+					$gateway->setInlineHtml( $blik_recurring_html );
 				}
 
 				if ( '' !== $gpay_html && (int) $gateway->getGatewayID() === Blue_Media_Gateway::GPAY_CHANNEL ) {
@@ -615,6 +377,23 @@ class Payment_Channel_Renderer {
 		$this->blik_inline_template = (string) ob_get_clean();
 
 		return $this->blik_inline_template;
+	}
+
+	/**
+	 * Return the cached inline BLIK Recurring HTML template.
+	 *
+	 * @return string
+	 */
+	private function get_blik_recurring_inline_template(): string {
+		if ( null !== $this->blik_recurring_inline_template ) {
+			return $this->blik_recurring_inline_template;
+		}
+
+		ob_start();
+		blue_media()->locate_template( 'blik_recurring.php' );
+		$this->blik_recurring_inline_template = (string) ob_get_clean();
+
+		return $this->blik_recurring_inline_template;
 	}
 
 	/**
@@ -677,115 +456,5 @@ class Payment_Channel_Renderer {
 		}
 
 		return $this->card_widget_inline_template;
-	}
-
-	/**
-	 * Build stable identifier for group ordering / CSS hooks.
-	 *
-	 * @param View_Model_Group $group The group to build slug for.
-	 *
-	 * @return string
-	 */
-	private function get_group_slug( View_Model_Group $group ): string {
-		$source = $group->getType() ? $group->getType() : $group->getTitle();
-		$slug   = sanitize_title( $source );
-
-		if ( '' === $slug ) {
-			$slug = 'group-' . substr(
-				md5( $group->getTitle() . '|' . $group->getOrder() ),
-				0,
-				8
-			);
-		}
-
-		return $slug;
-	}
-
-	/**
-	 * Check whether a group should be split into individual gateway items.
-	 *
-	 * @param View_Model_Group $group The group to check.
-	 *
-	 * @return bool
-	 */
-	private function is_split_group( View_Model_Group $group ): bool {
-		return in_array(
-			$this->get_group_slug( $group ),
-			Blue_Media_Gateway::SPLIT_GROUP_SLUGS,
-			true
-		);
-	}
-
-	/**
-	 * Build slug for individual gateway.
-	 *
-	 * @param View_Model_Gateway $gateway The gateway to build slug for.
-	 *
-	 * @return string
-	 */
-	private function get_gateway_slug( View_Model_Gateway $gateway ): string {
-		return 'gateway-' . (int) $gateway->getGatewayID();
-	}
-
-	/**
-	 * Retrieve normalized list of saved slugs from the admin UI.
-	 *
-	 * @return string[]
-	 */
-	private function get_saved_group_order(): array {
-		$saved = (string) get_option( 'bm_payment_methods_order', '' );
-
-		if ( '' === $saved ) {
-			return array();
-		}
-
-		$parts      = array_filter(
-			array_map(
-				'trim',
-				explode( ',', $saved )
-			)
-		);
-		$normalized = array();
-
-		foreach ( $parts as $slug ) {
-			$slug = strtolower( $slug );
-
-			if ( 0 === strpos( $slug, 'bm-group-' ) ) {
-				$slug = substr( $slug, 9 );
-			}
-
-			$slug = sanitize_title( $slug );
-
-			if ( '' !== $slug ) {
-				$normalized[] = $slug;
-			}
-		}
-
-		return array_unique( $normalized );
-	}
-
-	/**
-	 * Reposition an array element by its key.
-	 *
-	 * @param array      $items The array being reordered (passed by reference).
-	 * @param string|int $key   The key of the element you want to reposition.
-	 * @param int        $order The position in the array you want to move the element to (0 is first).
-	 *
-	 * @return void
-	 * @throws Exception When the key cannot be found in the array.
-	 */
-	private function reposition_array_element(
-		array &$items,
-		$key,
-		int $order
-	): void {
-		$a = array_search( $key, array_keys( $items ), true );
-		if ( false === $a ) {
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception is thrown, not echoed; escaping belongs to the display layer.
-			throw new Exception( "The {$key} cannot be found in the given array." );
-		}
-		$p1    = array_splice( $items, $a, 1 );
-		$p2    = array_splice( $items, 0, $order );
-		$items = array_merge( $p2, $p1, $items );
 	}
 }

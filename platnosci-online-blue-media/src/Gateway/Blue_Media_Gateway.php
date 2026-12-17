@@ -28,9 +28,12 @@ use Ilabs\BM_Woocommerce\Gateway\Card_Widget\Card_Widget_Start_Result;
 use Ilabs\BM_Woocommerce\Gateway\Continue_Transaction\Continue_Transaction_Response_Xml_Parser;
 use Ilabs\BM_Woocommerce\Gateway\Continue_Transaction\Pretransaction_Response_Result;
 use Ilabs\BM_Woocommerce\Gateway\Continue_Transaction\Pretransaction_Response_Validator;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Activation_Watchdog_Job;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Attempt_State_Store;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Blik_Recurring_Bank_Registry;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Manual_Renewal_Eligibility;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Manual_Renewal_Payment_Handler;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Channel_Registry;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Context;
 use Ilabs\BM_Woocommerce\Gateway\Google_Pay\Google_Pay_Script_Policy;
 use Ilabs\BM_Woocommerce\Domain\Service\Gateway_List\Gateway_List_Recurring_Filter;
@@ -38,7 +41,9 @@ use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Logger;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Result_Applier;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Renewal_Attempt_Lifecycle;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Renewal_Payment_Handler;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Subscription_Store;
 use Ilabs\BM_Woocommerce\Gateway\Webhook\Recurring_Notification_Dispatcher;
+use WPDesk\FlexibleSubscriptions\Subscription\Subscription;
 
 class Blue_Media_Gateway extends WC_Payment_Gateway {
 
@@ -62,6 +67,12 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 	const CARD_RECURRING_CHANNEL = 1503;
 
 	/**
+	 * BLIK Recurring Model O gateway ID, recognised by {@see Recurring_Channel_Registry},
+	 * {@see Recurring_Context}, and {@see Gateway_List_Recurring_Filter}.
+	 */
+	const BLIK_RECURRING_CHANNEL = 524;
+
+	/**
 	 * Google Pay requires an explicit WooCommerce terms & conditions checkbox on checkout
 	 * (same conditions as core {@see wc_terms_and_conditions_checkbox_enabled()}).
 	 */
@@ -82,14 +93,6 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 	const ITN_PENDING_STATUS_ID = 'PENDING';
 
 	const ITN_FAILURE_STATUS_ID = 'FAILURE';
-
-	public const SPLIT_GROUP_SLUGS = [
-		'wallet',     // Apple Pay / Google Pay (legacy gatewayList groupType).
-		'apple_pay',  // Apple Pay (gatewayList groupType APPLE_PAY).
-		'google_pay', // Google Pay (gatewayList groupType GOOGLE_PAY).
-		'bnpl',       // Kup teraz, zapłać później / PayPo.
-		'fr',         // Volkswagen / SGB / Other banks.
-	];
 
 	/**
 	 * @var string
@@ -892,8 +895,7 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 	 *                                                `WC_Cart::get_total( 'edit' )` returns.
 	 */
 	private function resolve_payable_total(): array {
-		$order_pay_id    = absint( get_query_var( 'order-pay' ) );
-		$order_pay_order = $order_pay_id > 0 ? wc_get_order( $order_pay_id ) : false;
+		$order_pay_order = $this->currency_context->order_pay_order();
 
 		if ( $order_pay_order instanceof WC_Order ) {
 			return [
@@ -1044,12 +1046,13 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 				return;
 			}
 
-			// Not eligible for MANUAL: intentionally fall through to the unfiltered
-			// whitelabel/description branch below, exactly as before -- this is
-			// the one-off repayment path (any ordinary channel). RENEWAL_ORDER
-			// must never be passed to Gateway_List_Recurring_Filter or blocked by the
-			// new UNSUPPORTED_SUBSCRIPTION_CART message; the branch below only computes
-			// a recurring classification when it is NOT a renewal order.
+			// Not eligible for MANUAL (e.g. BLIK, which has no one-click repayment) --
+			// this is the one-off repayment path, any ordinary channel. Synthesise
+			// ORDINARY so the branch below hides 1503/524 exactly like a fresh
+			// non-subscription checkout -- re-selecting either here would re-run an
+			// ACTIVATION request (INIT_WITH_PAYMENT/INIT_WITHOUT_PAYMENT) instead of a
+			// plain charge, which is never what an order-pay repayment should do.
+			$recurring_classification = Recurring_Context::ORDINARY;
 		} else {
 			// Fresh checkout, OR order-pay for a non-renewal order (a plain past-due
 			// order, or a still-unpaid first-payment subscription order retried via
@@ -1058,6 +1061,12 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 			$recurring_classification = $order_pay_order instanceof WC_Order
 				? $this->recurring_context->classify( $order_pay_order )
 				: $this->recurring_context->classify_cart();
+			$recurring_currency       = $order_pay_order instanceof WC_Order
+				? $order_pay_order->get_currency()
+				: get_woocommerce_currency();
+			$recurring_amount         = $order_pay_order instanceof WC_Order
+				? (float) $order_pay_order->get_total()
+				: (float) ( function_exists( 'WC' ) ? WC()->cart->get_total( 'edit' ) : 0 );
 
 			if ( Recurring_Context::UNSUPPORTED_SUBSCRIPTION_CART === $recurring_classification ) {
 				echo '<p>' . esc_html( Recurring_Context::get_unsupported_subscription_cart_message() ) . '</p>';
@@ -1078,11 +1087,15 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 
 				$gateway_list_response = ( new Gateway_List_Response_Factory() )->create( $gateway_list_data );
 
-				if ( ! $is_renewal_order && isset( $recurring_classification ) ) {
-					// ORDINARY -> hide 1503; SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT -> only
-					// 1503; the filter itself is a no-op for any other value. Applied
-					// before render_channels_v3()'s own sorting.
-					$gateway_list_response = Gateway_List_Recurring_Filter::filter( $gateway_list_response, $recurring_classification );
+				if ( isset( $recurring_classification ) ) {
+					// ORDINARY hides every recurring channel; SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT
+					// shows only the merchant-enabled, available ones. Applied before
+					// render_channels_v3()'s own sorting. Also reached for a
+					// not-MANUAL-eligible RENEWAL_ORDER repayment, synthesised to ORDINARY above.
+					$allowed_gateway_ids   = Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT === $recurring_classification
+						? $this->recurring_context->get_enabled_and_available_channels_for_currency( $recurring_currency, $recurring_amount <= 0.0 )
+						: [];
+					$gateway_list_response = Gateway_List_Recurring_Filter::filter( $gateway_list_response, $recurring_classification, $allowed_gateway_ids );
 				}
 
 				if ( $this->should_offer_google_pay_on_checkout() ) {
@@ -1107,6 +1120,67 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 		}
 
 		do_action( 'autopay_after_payment_field' );
+	}
+
+	/**
+	 * Resolve the Gateway_List_Response actually offered to the customer by this
+	 * request's {@see payment_fields()} channel picker -- same recurring classification,
+	 * manual-renewal short-circuit and whitelabel/API-error guards, so any other
+	 * consumer (the header brand strip, {@see \Ilabs\BM_Woocommerce\Gateway\Hooks::append_brand_icon_strip()})
+	 * never shows a channel the customer cannot actually pick on this page.
+	 *
+	 * Null whenever payment_fields() itself renders no channel picker at all: a
+	 * manual-renewal message, an unsupported-subscription message, a non-whitelabel
+	 * description, or an API error/empty gateway list.
+	 *
+	 * @return Gateway_List_Response|null
+	 */
+	public function resolve_offered_gateway_list_response(): ?Gateway_List_Response {
+		if ( ! $this->is_whitelabel_mode_enabled() ) {
+			return null;
+		}
+
+		$order_pay_order = $this->currency_context->order_pay_order();
+
+		if ( $order_pay_order instanceof WC_Order
+			&& Recurring_Context::RENEWAL_ORDER === $this->recurring_context->classify( $order_pay_order ) ) {
+			if ( Manual_Renewal_Eligibility::evaluate( $order_pay_order )['eligible'] ) {
+				return null;
+			}
+
+			$classification = Recurring_Context::ORDINARY;
+		} else {
+			$classification = $order_pay_order instanceof WC_Order
+				? $this->recurring_context->classify( $order_pay_order )
+				: $this->recurring_context->classify_cart();
+
+			if ( Recurring_Context::UNSUPPORTED_SUBSCRIPTION_CART === $classification ) {
+				return null;
+			}
+		}
+
+		try {
+			$gateway_list_data = $this->gateway_list();
+		} catch ( Exception $exception ) {
+			return null;
+		}
+
+		if ( empty( $gateway_list_data ) ) {
+			return null;
+		}
+
+		$response            = ( new Gateway_List_Response_Factory() )->create( $gateway_list_data );
+		$allowed_gateway_ids = [];
+
+		if ( Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT === $classification ) {
+			$currency            = $order_pay_order instanceof WC_Order ? $order_pay_order->get_currency() : get_woocommerce_currency();
+			$amount              = $order_pay_order instanceof WC_Order
+				? (float) $order_pay_order->get_total()
+				: (float) ( function_exists( 'WC' ) ? WC()->cart->get_total( 'edit' ) : 0 );
+			$allowed_gateway_ids = $this->recurring_context->get_enabled_and_available_channels_for_currency( $currency, $amount <= 0.0 );
+		}
+
+		return Gateway_List_Recurring_Filter::filter( $response, $classification, $allowed_gateway_ids );
 	}
 
 	/**
@@ -1194,6 +1268,13 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 		// this gateway does not (yet) support for subscriptions.
 		$recurring_classification = $this->recurring_context->classify( $order );
 
+		// Computed once, only for SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT; reused below by
+		// the auto-fill and both channel-matching guards -- never recomputed.
+		$allowed_channels = [];
+		if ( Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT === $recurring_classification ) {
+			$allowed_channels = $this->recurring_context->get_enabled_and_available_channels_for_currency( $order->get_currency(), $order->get_total() <= 0.0 );
+		}
+
 		if ( Recurring_Context::ORDINARY !== $recurring_classification ) {
 			// Cart composition (subscription group / one-off item counts) is only
 			// meaningful for a fresh-checkout classification -- a RENEWAL_ORDER's items
@@ -1223,18 +1304,50 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 		if ( Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT === $recurring_classification
 			&& 0 === $payment_channel
 			&& ! $channel_field_present
+			&& 1 === count( $allowed_channels )
 		) {
-			// No local channel choice existed to begin with (no whitelabel
-			// radio was ever rendered in either checkout for this classification --
-			// Blue_Media_Gateway::payment_fields() / WC_Gateway_Autopay_Blocks_Support::
-			// get_payment_method_data() only ever offer channel 1503 here, never any
-			// other). classify() already confirmed 1503's real, current availability for
-			// this order's currency before returning SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT
-			// -- this does not synthesise availability, it only supplies the channel
-			// choice the customer had no UI to make. An explicitly POSTed, wrong channel
-			// is a different case and is NOT touched here -- it still fails the check
-			// below exactly as before.
-			$payment_channel = self::CARD_RECURRING_CHANNEL;
+			// No local channel picker was rendered for a single available channel --
+			// fill it in so the guard below doesn't reject a blank selection. With more
+			// than one channel available, this deliberately stays 0 and fails below.
+			$payment_channel = (int) reset( $allowed_channels );
+		}
+
+		// Only a channel that is both merchant-enabled and available for this order's
+		// currency may proceed past this point.
+		if ( Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT === $recurring_classification
+			&& ! in_array( $payment_channel, $allowed_channels, true )
+		) {
+			wc_add_notice(
+				__( 'This subscription can only be paid with a recurring payment method enabled for this order.',
+					'platnosci-online-blue-media' ),
+				'error'
+			);
+
+			return [ 'result' => 'failure' ];
+		}
+
+		if ( Recurring_Channel_Registry::is_known( $payment_channel )
+			&& Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT !== $recurring_classification
+		) {
+			// Covers RENEWAL_ORDER too: a known recurring channel as a POSTed channel
+			// choice is never valid outside SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT -- MANUAL
+			// renewal is reached below from order state, never from a posted GatewayID.
+			blue_media()->get_woocommerce_logger()->log_warning(
+				sprintf(
+					'[process_payment] [recurring guard: rejected known recurring channel outside allowed context] [Order id: %s] [classification: %s] [channel: %s]',
+					$order_id,
+					$recurring_classification,
+					$payment_channel,
+				)
+			);
+
+			wc_add_notice(
+				__( 'The selected payment channel is not available for this order.',
+					'platnosci-online-blue-media' ),
+				'error'
+			);
+
+			return [ 'result' => 'failure' ];
 		}
 
 		if ( Recurring_Context::UNSUPPORTED_SUBSCRIPTION_CART === $recurring_classification ) {
@@ -1246,43 +1359,7 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 			);
 
 			wc_add_notice(
-				__( 'This order cannot be paid yet: this subscription is not eligible for automatic card payments in this store (e.g. more than one subscription in the order, a zero-amount first payment, or the recurring card channel not being configured for this currency). Please contact the store.',
-					'platnosci-online-blue-media' ),
-				'error'
-			);
-
-			return [ 'result' => 'failure' ];
-		}
-
-		if ( Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT === $recurring_classification
-			&& self::CARD_RECURRING_CHANNEL !== $payment_channel
-		) {
-			wc_add_notice(
-				__( 'This subscription can only be paid with the recurring card payment method.',
-					'platnosci-online-blue-media' ),
-				'error'
-			);
-
-			return [ 'result' => 'failure' ];
-		}
-
-		if ( self::CARD_RECURRING_CHANNEL === $payment_channel
-			&& Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT !== $recurring_classification
-		) {
-			// Covers RENEWAL_ORDER too: channel 1503 as a POSTed *channel choice* is
-			// never a valid way to reach MANUAL -- MANUAL is reached below
-			// purely from the order being a renewal order with an eligible instrument,
-			// never from the customer selecting GatewayID 1503.
-			blue_media()->get_woocommerce_logger()->log_warning(
-				sprintf(
-					'[process_payment] [recurring guard: rejected channel 1503 outside allowed context] [Order id: %s] [classification: %s]',
-					$order_id,
-					$recurring_classification,
-				)
-			);
-
-			wc_add_notice(
-				__( 'The selected payment channel is not available for this order.',
+				__( 'This order cannot be paid yet: this subscription is not eligible for recurring payments in this store (e.g. more than one subscription in the order, a subscription with no chargeable future renewal, or no recurring payment channel configured for this currency). Please contact the store.',
 					'platnosci-online-blue-media' ),
 				'error'
 			);
@@ -1368,9 +1445,10 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 			$renewal_attempt_seq       = (int) $ordinary_attempt['seq'];
 		}
 
-		$is_blik_0      = false;
-		$is_gpay        = false;
-		$is_card_widget = false;
+		$is_blik_0         = false;
+		$is_gpay           = false;
+		$is_card_widget    = false;
+		$is_blik_recurring = false;
 
 
 		if ( 0 === $payment_channel && $this->is_whitelabel_mode_enabled() ) {
@@ -1676,6 +1754,25 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 				'result'   => 'success',
 				'redirect' => $redirect_url,
 			];
+		} elseif ( self::BLIK_RECURRING_CHANNEL === $payment_channel ) {
+			// No redirect -- mirrors the BLIK_0_CHANNEL branch above (same AJAX polling),
+			// not CARD_RECURRING_CHANNEL (which redirects). Unreachable for a renewal
+			// repayment, so $renewal_order_id_override/$renewal_attempt_seq stay null here.
+			// phpcs:disable WordPress.Security.NonceVerification.Missing -- WC checkout/order-pay nonce is verified before process_payment() runs; the value itself is validated by format (6 digits) immediately below, before any request is built.
+			$blik_recurring_code          = sanitize_text_field( wp_unslash( $_POST['bluemedia_blik_recurring_code'] ?? '' ) );
+			$blik_recurring_block_payment = isset( $_POST['bluemedia_blik_recurring_block_payment'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['bluemedia_blik_recurring_block_payment'] ) );
+			// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+			if ( ! $this->is_blik_0_code_valid( $blik_recurring_code ) ) {
+				wc_add_notice( __( 'The code you provided is invalid. Code should be 6 digits.',
+					'platnosci-online-blue-media' ),
+					'error' );
+
+				return [ 'result' => 'failure' ];
+			}
+
+			$this->process_blik_recurring_init_via_pretransaction( $order, $blik_recurring_code, $blik_recurring_block_payment );
+			$is_blik_recurring = true;
 		} else {
 			$recurring_params = null;
 
@@ -1740,7 +1837,7 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 				wp_json_encode( wc_get_order_statuses() ),
 			) );
 
-		if ( ! $is_blik_0 && ! $is_gpay && ! $is_card_widget ) {
+		if ( ! $is_blik_0 && ! $is_gpay && ! $is_card_widget && ! $is_blik_recurring ) {
 			$start_status = $this->get_currency_aware_option( 'wc_payment_status_on_bm_pending', 'pending' );
 			$this->update_order_status( $order, $start_status );
 			$order->add_order_note( __( 'Autopay: Payment process started for order ID:',
@@ -1773,7 +1870,7 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 					],
 					$original_order_received_url );
 			}
-		} elseif ( ! $is_blik_0 ) {
+		} elseif ( ! $is_blik_0 && ! $is_blik_recurring ) {
 			$order_received_url_filtered = add_query_arg(
 				[
 					'autopay_express_payment' => '1',
@@ -2135,6 +2232,20 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 			'raw_response_length'  => strlen( $raw_string ),
 		] );
 
+		// UNEXPECTED_SHAPE/REJECTED don't carry enough detail above to tell apart
+		// "Autopay genuinely rejected this" from "the response doesn't match either
+		// documented shape" -- log the body itself, with only `hash` masked. This is
+		// the *response* body only, never the request params, so the BLIK code
+		// (AuthorizationCode) sent above cannot leak through this log.
+		if ( in_array( $result->get_outcome(), [ Pretransaction_Response_Result::UNEXPECTED_SHAPE, Pretransaction_Response_Result::REJECTED ], true ) ) {
+			$recurring_logger->debug( 'pretransaction_raw_response', [
+				'order_id'            => $order_id,
+				'outcome'             => $result->get_outcome(),
+				'raw_response_length' => strlen( $raw_string ),
+				'raw_response'        => $this->mask_hash_in_raw_response( $raw_string ),
+			] );
+		}
+
 		if ( ! $result->is_valid_redirect() ) {
 			if ( Pretransaction_Response_Result::REJECTED === $result->get_outcome() ) {
 				// Generic message only -- the raw `reason` from Autopay is kept in
@@ -2185,6 +2296,23 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 		}
 
 		return $redirect_url;
+	}
+
+	/**
+	 * Mask the `<hash>...</hash>` value in a raw Przedtransakcja response body
+	 * (card or BLIK recurring) before logging it, leaving every other
+	 * tag/value/the overall structure untouched. Plain string substitution --
+	 * does not parse the response (XML or otherwise) a second time, so a
+	 * non-XML body is left exactly as received, the mask simply finding no
+	 * match.
+	 *
+	 * @param string $raw_response Raw response body, exactly as received.
+	 *
+	 * @return string Same string with any `<hash>...</hash>` (case-insensitive
+	 *                 tag name) replaced by `<hash>[redacted]</hash>`.
+	 */
+	private function mask_hash_in_raw_response( string $raw_response ): string {
+		return (string) preg_replace( '/<hash\b[^>]*>.*?<\/hash\s*>/is', '<hash>[redacted]</hash>', $raw_response );
 	}
 
 	/**
@@ -2358,13 +2486,24 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 		WC_Order $order,
 		string $blik_authorization_code,
 		bool $block_payment = false,
-		?string $order_id_override = null
+		?string $order_id_override = null,
+		bool $skip_redirect_setup = false
 	) {
 		// On the order-pay page, WC_Form_Handler::pay_action() performs a server-side wp_redirect()
 		// with whatever process_payment() returns. Returning '#' would reload the order-pay page.
 		// Skip the filter so process_payment() returns the real order-received URL instead,
 		// letting pay_action() redirect the customer there directly after BLIK-0 is submitted.
 		$is_order_pay_page = ! $block_payment && absint( get_query_var( 'order-pay' ) ) > 0;
+
+		// A caller that already did this exact setup itself (same filter, same
+		// session keys) can skip it here -- re-registering the filter would chain a
+		// second closure onto 'woocommerce_get_checkout_order_received_url' that
+		// receives the FIRST closure's already-'#' output as its own $redirect_url
+		// input, overwriting 'bm_original_order_received_url' with '#' instead of the
+		// real URL.
+		if ( $skip_redirect_setup ) {
+			return $this->send_blik_0_continue_transaction_request( $order, $blik_authorization_code, $order_id_override );
+		}
 
 		if ( ! $block_payment && ! $is_order_pay_page ) {
 			add_filter( 'woocommerce_get_checkout_order_received_url',
@@ -2385,10 +2524,25 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 		WC()->session->set( 'bm_wc_order_id', $order->get_id() );
 		Session_Bridge::save();
 
+		$this->send_blik_0_continue_transaction_request( $order, $blik_authorization_code, $order_id_override );
+	}
+
+	/**
+	 * Builds and sends the actual BLIK-0 (509) Przedtransakcja, and handles its
+	 * result -- split out of process_blik_0_payment() so a caller that has
+	 * already done that method's redirect/session setup itself, under different
+	 * params, can reuse this without repeating it.
+	 *
+	 * @param WC_Order    $order                    WooCommerce order.
+	 * @param string      $blik_authorization_code  Already format-validated (6 digits) BLIK code.
+	 * @param string|null $order_id_override        See process_blik_0_payment().
+	 *
+	 * @throws Exception Caught internally below; never escapes this method.
+	 */
+	private function send_blik_0_continue_transaction_request( WC_Order $order, string $blik_authorization_code, ?string $order_id_override = null ): void {
 		blue_media()->get_woocommerce_logger()->log_debug(
-			sprintf( '[process_blik_0_payment] [Order ID: %s] [block_payment: %s]',
+			sprintf( '[process_blik_0_payment] [Order ID: %s]',
 				wp_json_encode( $order->get_id() ),
-				$block_payment ? 'true' : 'false',
 			) );
 
 		$client = new Client();
@@ -2469,6 +2623,296 @@ class Blue_Media_Gateway extends WC_Payment_Gateway {
 			$order->save();
 			Session_Bridge::save(); // intentional: ensure persistence before error response
 		}
+	}
+
+	/**
+	 * BLIK Recurring Model O activation via Przedtransakcja; unreachable for a renewal
+	 * repayment. Returns `void` on error like {@see process_blik_0_payment()} so AJAX
+	 * polling surfaces it; sends `INIT_WITHOUT_PAYMENT` for a zero-amount order.
+	 *
+	 * @param WC_Order $order          WooCommerce order.
+	 * @param string   $blik_code      Already format-validated (6 digits) BLIK code.
+	 * @param bool     $block_payment  True for a Blocks checkout submission -- skips the
+	 *                                 '#'-redirect override below so WooCommerce Blocks'
+	 *                                 own post-payment navigation (driven by the real
+	 *                                 order-received URL) handles it, exactly like
+	 *                                 {@see process_blik_0_payment()}'s own parameter.
+	 *
+	 * @return void
+	 */
+	private function process_blik_recurring_init_via_pretransaction( WC_Order $order, string $blik_code, bool $block_payment = false ): void {
+		$order_id                     = $order->get_id();
+		$recurring_logger             = new Recurring_Logger();
+		$is_zero_amount_first_payment = $order->get_total() <= 0.0;
+
+		// Skip the filter so process_payment() returns the real order-received URL
+		// instead, letting the order-pay redirect or WooCommerce Blocks navigate the
+		// customer there directly -- same condition as process_blik_0_payment().
+		$is_order_pay_page = ! $block_payment && absint( get_query_var( 'order-pay' ) ) > 0;
+
+		if ( ! $block_payment && ! $is_order_pay_page ) {
+			add_filter( 'woocommerce_get_checkout_order_received_url',
+				function ( $redirect_url, WC_Order $filtered_order ) {
+					WC()->session->set( 'bm_original_order_received_url', $redirect_url );
+
+					$filtered_order->update_meta_data( 'autopay_original_order_received_url', $redirect_url );
+					$filtered_order->save_meta_data();
+
+					return '#';
+				},
+				10,
+				2 );
+		}
+
+		WC()->session->set( 'bm_wc_order_id', $order->get_id() );
+		Session_Bridge::save();
+
+		$recurring_params = [
+			Autopay_Payment_Protocol::FIELD_RECURRING_ACCEPTANCE_STATE => Autopay_Payment_Protocol::RECURRING_ACCEPTANCE_STATE_ACCEPTED,
+			Autopay_Payment_Protocol::FIELD_RECURRING_ACTION           => $is_zero_amount_first_payment
+				? Autopay_Payment_Protocol::RECURRING_ACTION_INIT_WITHOUT_PAYMENT
+				: Autopay_Payment_Protocol::RECURRING_ACTION_INIT_WITH_PAYMENT,
+			Autopay_Payment_Protocol::FIELD_AUTHORIZATION_CODE         => $blik_code,
+		];
+
+		if ( ! $is_zero_amount_first_payment ) {
+			// Documented only alongside INIT_WITH_PAYMENT; sent as the literal string
+			// 'true' -- a PHP bool is stringified to '1' by both implode() (hash) and
+			// Guzzle's http_build_query() (request body), failing Autopay's string{4,5}
+			// validation (INVALID_LENGTH).
+			$recurring_params[ Autopay_Payment_Protocol::FIELD_BLIK_PP_REFUSE_NOT_SUPPORTED ] = 'true';
+		}
+
+		// Reuses the exact same builder/hash call as the card recurring pretransaction
+		// variant -- same field set, same order, same Hash algorithm.
+		$params_with_hash = $this->transaction_builder->build( $order, self::BLIK_RECURRING_CHANNEL, $recurring_params );
+
+		// The BLIK code must never be persisted -- strip it from the copy saved as order
+		// meta. Existing readers of this meta never use AuthorizationCode, so this breaks
+		// nothing; the complete $params_with_hash (with the code) is what is sent below.
+		$params_for_meta = $params_with_hash;
+		unset( $params_for_meta[ Autopay_Payment_Protocol::FIELD_AUTHORIZATION_CODE ] );
+		$order->update_meta_data( 'bm_transaction_init_params', $params_for_meta );
+		$order->save_meta_data();
+
+		$raw = ( new Client() )->continue_transaction_request(
+			$params_with_hash,
+			$this->gateway_url . Autopay_Payment_Protocol::HTTP_PAYMENT_PATH
+		);
+
+		if ( is_string( $raw ) && 0 === strpos( $raw, Autopay_Payment_Protocol::HTTP_TRANSPORT_ERROR_LEADER ) ) {
+			$recurring_logger->error( 'blik_recurring_pretransaction_result', [
+				'order_id' => $order_id,
+				'outcome'  => 'transport_error',
+			] );
+
+			$this->fallback_blik_recurring_to_blik_0( $order, $blik_code, $block_payment, 'transport_error' );
+
+			return;
+		}
+
+		$raw_string = (string) $raw;
+		$validator  = new Pretransaction_Response_Validator( $this->private_key );
+		$result     = $validator->validate( $raw_string, (string) $params_with_hash['OrderID'] );
+
+		$recurring_logger->debug( 'blik_recurring_pretransaction_result', [
+			'order_id'            => $order_id,
+			'outcome'             => $result->get_outcome(),
+			'confirmation'        => $result->get_confirmation(),
+			'reason'              => null !== $result->get_reason() ? substr( $result->get_reason(), 0, 200 ) : null,
+			'response_order_id'   => $result->get_response_order_id(),
+			'remote_id'           => $result->get_remote_id(),
+			'payment_status'      => $result->get_payment_status(),
+			'raw_response_length' => strlen( $raw_string ),
+		] );
+
+		// See the identical block in process_card_recurring_init_via_pretransaction()
+		// for the rationale. Response body only -- the BLIK code sent above is a
+		// request param, never echoed back, so it cannot leak through this log.
+		if ( in_array( $result->get_outcome(), [ Pretransaction_Response_Result::UNEXPECTED_SHAPE, Pretransaction_Response_Result::REJECTED ], true ) ) {
+			$recurring_logger->debug( 'blik_recurring_pretransaction_raw_response', [
+				'order_id'            => $order_id,
+				'outcome'             => $result->get_outcome(),
+				'raw_response_length' => strlen( $raw_string ),
+				'raw_response'        => $this->mask_hash_in_raw_response( $raw_string ),
+			] );
+		}
+
+		if ( Pretransaction_Response_Result::CONFIRMED_WITHOUT_REDIRECT === $result->get_outcome() ) {
+			// get_payment_status() is logged for diagnostics only -- ITN is the sole
+			// source of truth for order status, as for every other channel.
+			WC()->session->set( 'bm_continue_transaction_start_error', '' );
+
+			$start_status = $this->get_currency_aware_option( 'wc_payment_status_on_bm_pending', 'pending' );
+			$this->update_order_status( $order, $start_status );
+			$order->add_order_note( __( 'Autopay: BLIK Recurring activation process started for order ID:',
+					'platnosci-online-blue-media' ) . $order_id );
+
+			// Autopay accepted the activation, but the mandate itself only exists
+			// once the separate RPAN webhook lands. Nothing else ever checks that
+			// the second phase completed, so ask later -- see the job's docblock.
+			//
+			// The marker is written HERE, synchronously, and not left to the job:
+			// it is what makes "started and never finished" readable from stored
+			// facts alone, on a shop whose WP-Cron/Action Scheduler never runs.
+			$watchdog_store        = new Recurring_Subscription_Store();
+			$watchdog_subscription = $watchdog_store->find_subscription_for_order( $order );
+
+			if ( $watchdog_subscription instanceof Subscription ) {
+				$watchdog_store->mark_activation_pending( $watchdog_subscription );
+			}
+
+			Activation_Watchdog_Job::schedule( $order_id );
+
+			return;
+		}
+
+		// A REJECTED whose reason is about the CODE itself (not about recurring)
+		// would fail a BLIK-0 fallback identically, for the same reason -- falling
+		// back would just waste a round-trip and downgrade this specific, actionable
+		// message to a generic one. Keep today's behavior for those.
+		if ( Pretransaction_Response_Result::REJECTED === $result->get_outcome()
+			&& in_array( $result->get_reason(), [ 'WRONG_TICKET', 'TICKET_EXPIRED', 'TICKET_USED' ], true )
+		) {
+			WC()->session->set( 'bm_continue_transaction_start_error',
+				$this->map_blik_recurring_rejection_reason_to_message( $result->get_reason() ) );
+
+			$new_status = $this->get_currency_aware_option( 'wc_payment_status_on_bm_failure', 'failed' );
+			$this->update_order_status( $order, $new_status, 'Autopay: BLIK Recurring ' . $result->get_outcome() . ' (' . $result->get_reason() . ')' );
+			$order->save();
+			Session_Bridge::save(); // intentional: ensure persistence before error response.
+
+			return;
+		}
+
+		// Every other outcome here is either a deterministic "no" that a plain
+		// (non-recurring) charge doesn't trigger (RECURRENCY_NOT_SUPPORTED), or caused
+		// by something that isn't about this code at all (UNEXPECTED_SHAPE, typically
+		// an Autopay-side config flag) -- fall back to a plain one-off BLIK-0 charge
+		// with the same already-entered code instead of hard-blocking checkout.
+		$this->fallback_blik_recurring_to_blik_0( $order, $blik_code, $block_payment, $result->get_outcome() );
+	}
+
+	/**
+	 * Recurring mandate activation failed -- rather than hard-blocking checkout,
+	 * charge this order as a plain one-off BLIK-0 (523) payment using the same
+	 * already-entered code, so the customer isn't blocked. The subscription this
+	 * order created is marked as missing its recurring mandate
+	 * (Recurring_Subscription_Store::mark_mandate_missing()) so it is visible to
+	 * support/admin and to a future re-activation flow -- Renewal_Payment_Handler's
+	 * own charge-safety check already relies on get_recurring_data() returning
+	 * null, independent of this flag.
+	 *
+	 * @param WC_Order $order          WooCommerce order.
+	 * @param string   $blik_code      Already format-validated (6 digits) BLIK code.
+	 * @param bool     $block_payment  Same meaning as the caller's own parameter.
+	 * @param string   $failed_outcome One of Pretransaction_Response_Result's outcome
+	 *                                 constants, or 'transport_error' -- logged/noted
+	 *                                 only, no behavioral branching on it.
+	 */
+	private function fallback_blik_recurring_to_blik_0( WC_Order $order, string $blik_code, bool $block_payment, string $failed_outcome ): void {
+		$subscription_store = new Recurring_Subscription_Store();
+		$subscription       = $subscription_store->find_subscription_for_order( $order );
+
+		if ( $subscription instanceof Subscription ) {
+			$subscription_store->mark_mandate_missing( $subscription );
+		}
+
+		( new Recurring_Logger() )->warning( 'blik_recurring_fallback_to_blik_0', [
+			'order_id'       => $order->get_id(),
+			'failed_outcome' => $failed_outcome,
+		] );
+
+		// Admin/support-only -- technical outcome code, never shown to the customer.
+		$order->add_order_note( sprintf(
+			/* translators: %s: Przedtransakcja outcome that triggered the fallback. */
+			__( 'Autopay: BLIK Recurring activation failed (%s) -- continuing as a one-off BLIK payment. Automatic renewal is not available for this subscription.', 'platnosci-online-blue-media' ),
+			$failed_outcome
+		) );
+
+		// Customer-facing, plain language, no outcome code. The second argument both
+		// stores the note and delivers it: WC_Order::add_order_note() fires
+		// `woocommerce_new_customer_note` itself for a customer note
+		// (class-wc-order.php). An earlier version of this method also fired that
+		// hook by hand, on the assumption that the note alone would only reach the
+		// account page -- which sent the customer two identical emails.
+		$order->add_order_note(
+			__( 'We were unable to set up automatic renewal for this subscription, so this payment was processed as a one-time BLIK payment instead. You will need to pay manually for future renewals -- we will email you a secure payment link ahead of each one.', 'platnosci-online-blue-media' ),
+			true
+		);
+
+		// Redirect/session setup (the 'woocommerce_get_checkout_order_received_url'
+		// filter, 'bm_wc_order_id') was already done above, under this method's own
+		// params -- skip_redirect_setup=true avoids redoing it under BLIK-0's.
+		$this->process_blik_0_payment( $order, $blik_code, $block_payment, null, true );
+	}
+
+	/**
+	 * Map a BLIK Recurring `REJECTED` reason (`Pretransaction_Response_Result::get_reason()`)
+	 * to a specific, customer-facing message. The raw reason itself is never shown to the
+	 * customer -- only logged (truncated) by the caller.
+	 *
+	 * @param string|null $reason Raw `reason` field from the "Wynik Przedtransakcji" response.
+	 *
+	 * @return string
+	 */
+	private function map_blik_recurring_rejection_reason_to_message( ?string $reason ): string {
+		switch ( $reason ) {
+			case 'RECURRENCY_NOT_SUPPORTED':
+				// No supported-banks list is available -- message only, no fabricated list.
+				return __( 'Your bank does not support recurring BLIK payments. Please choose a different payment method.', 'platnosci-online-blue-media' );
+
+			case 'WRONG_TICKET':
+				return __( 'The BLIK code you provided is invalid. Please check the code in your banking app and try again.', 'platnosci-online-blue-media' );
+
+			case 'TICKET_EXPIRED':
+				return __( 'The BLIK code has expired. Please generate a new code in your banking app and try again.', 'platnosci-online-blue-media' );
+
+			case 'TICKET_USED':
+				return __( 'This BLIK code has already been used. Please generate a new code in your banking app and try again.', 'platnosci-online-blue-media' );
+
+			default:
+				return __( 'BLIK payment was rejected. Please try again.', 'platnosci-online-blue-media' );
+		}
+	}
+
+	/**
+	 * Shared source of truth for the BLIK Recurring (Model O, 524) checkout markup --
+	 * the fixed description shown before the BLIK code field, plus (once
+	 * {@see Blik_Recurring_Bank_Registry} is non-empty) an "Available at:" bank-logo
+	 * list. Classic checkout (`templates/blik_recurring.php`) echoes this directly;
+	 * block checkout assigns it to the channel's `description`, rendered via
+	 * `dangerouslySetInnerHTML` -- a single markup source for both checkouts, so they
+	 * can never drift apart, and adding a bank never touches either.
+	 *
+	 * @return string HTML fragment.
+	 */
+	public static function get_blik_recurring_description_html(): string {
+		$html = '<p id="bm-blik-recurring-description" class="bm-blik-recurring-description">'
+			. esc_html__( 'You can enable recurring BLIK payments for this merchant — future payments will be charged automatically from your account.', 'platnosci-online-blue-media' )
+			. '</p>';
+
+		$banks = Blik_Recurring_Bank_Registry::all();
+
+		if ( empty( $banks ) ) {
+			return $html;
+		}
+
+		$html .= '<div class="bm-blik-recurring-banks">'
+			. '<span id="bm-blik-recurring-banks-label" class="bm-blik-recurring-banks-label">'
+			. esc_html__( 'Available at:', 'platnosci-online-blue-media' )
+			. '</span>'
+			. '<ul class="bm-blik-recurring-banks-list" aria-labelledby="bm-blik-recurring-banks-label">';
+
+		foreach ( $banks as $bank ) {
+			$html .= '<li class="bm-blik-recurring-bank">'
+				. '<img src="' . esc_url( Blik_Recurring_Bank_Registry::get_logo_url( $bank['logo'] ) ) . '" alt="' . esc_attr( $bank['name'] ) . '">'
+				. '</li>';
+		}
+
+		$html .= '</ul></div>';
+
+		return $html;
 	}
 
 	private function get_price_for_api_request( WC_Order $order ) {

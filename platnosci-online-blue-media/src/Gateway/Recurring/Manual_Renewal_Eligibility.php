@@ -60,6 +60,13 @@ final class Manual_Renewal_Eligibility {
 			return $not_eligible;
 		}
 
+		if ( ! Recurring_Channel_Registry::supports_manual( (int) $recurring_data['channel'] ) ) {
+			// Gated by channel metadata, not a hardcoded GatewayID -- an ineligible
+			// channel still has a normal one-off repayment path via order-pay, only
+			// the one-click saved-instrument charge is blocked here.
+			return $not_eligible;
+		}
+
 		try {
 			$currency_gateway = ( new Recurring_Background_Context() )->setup_for_currency( $recurring_data['currency'] );
 		} catch ( RuntimeException $e ) {

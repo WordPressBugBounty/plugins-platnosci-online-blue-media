@@ -285,7 +285,9 @@ final class Pretransaction_Response_Validator {
 				null,
 				$confirmation,
 				$reason,
-				$response_order_id
+				$response_order_id,
+				$remote_id,
+				$payment_status
 			);
 		}
 
@@ -298,7 +300,9 @@ final class Pretransaction_Response_Validator {
 				null,
 				$confirmation,
 				$reason,
-				$response_order_id
+				$response_order_id,
+				$remote_id,
+				$payment_status
 			);
 		}
 
@@ -313,7 +317,9 @@ final class Pretransaction_Response_Validator {
 				null,
 				$confirmation,
 				$reason,
-				$response_order_id
+				$response_order_id,
+				$remote_id,
+				$payment_status
 			);
 		}
 
@@ -323,7 +329,9 @@ final class Pretransaction_Response_Validator {
 			null,
 			$confirmation,
 			$reason,
-			$response_order_id
+			$response_order_id,
+			$remote_id,
+			$payment_status
 		);
 	}
 

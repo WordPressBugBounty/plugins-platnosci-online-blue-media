@@ -1,13 +1,29 @@
-<?php
+<?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.ShortPrefixPassed -- "bm" in package name is a pre-existing convention across this codebase.
+/**
+ * Config — legacy per-gateway description/class/script snippets.
+ *
+ * @package Ilabs\BM_Woocommerce\Domain\Model\White_Label
+ */
 
 namespace Ilabs\BM_Woocommerce\Domain\Model\White_Label;
 
 defined( 'ABSPATH' ) || exit;
 
+use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
+
+/**
+ * Legacy per-gateway description/class/script config.
+ */
 class Config {
 
 	const UNSPECIFIED_IDS = null;
 
+	/**
+	 * Legacy per-gateway config (unused by the current CHECKOUT-REWRITE rendering
+	 * pipeline — kept as-is, not in scope for this change).
+	 *
+	 * @return array
+	 */
 	public function get_config(): array {
 
 		$blik0_type = blue_media()
@@ -19,22 +35,14 @@ class Config {
 				'name'       => 'Blik',
 				'position'   => 0,
 				'ids'        => [ 509 ],
-				'extra_html' => $blik0_type === 'blik_0_without_redirect' ? $this->get_blik0_html_info()
+				'extra_html' => 'blik_0_without_redirect' === $blik0_type ? $this->get_blik0_html_info()
 					: $this->get_desc_html_info( __( 'Pay comfortably using BLIK payments',
 						'platnosci-online-blue-media' ) ),
 				'data'       => [
-					'blik0'    => $blik0_type === 'blik_0_without_redirect',
+					'blik0'    => 'blik_0_without_redirect' === $blik0_type,
 					'test_key' => 'test_value',
 				],
 			],
-
-			/*
-			[
-				'name'       => __( 'Card Payment', 'platnosci-online-blue-media' ),
-				'position'   => 1,
-				'ids'        => [ 1500 ],
-				'extra_html' => $this->get_card_html_info()
-			],*/
 			[
 				'name'              => __( 'Card Payment', 'platnosci-online-blue-media' ),
 				'position'          => 1,
@@ -50,7 +58,6 @@ class Config {
 				'position' => 2,
 				'ids'      => self::UNSPECIFIED_IDS,
 			],
-			// [ 'name' => 'Płatność Kartą One Clik', 'position' => 1, 'ids' => [ 1503 ], ],
 			[
 				'name'              => __( 'VisaMobile', 'platnosci-online-blue-media' ),
 				'position'          => 3,
@@ -80,8 +87,6 @@ class Config {
 				'block_description' => __( 'Pay without having to log in to online banking',
 					'platnosci-online-blue-media' ),
 			],
-
-			// [ 'name' => 'Wirtualny portfel', 'position' => 4, 'ids' => [ 778 ], ],
 			[
 				'name'              => __( 'Alior installments',
 					'platnosci-online-blue-media' ),
@@ -115,10 +120,14 @@ class Config {
 				'block_description' => __( 'Buy now and pay within 30 days',
 					'platnosci-online-blue-media' ),
 			],
-			// [ 'name' => 'Hub ratalny', 'position' => 10, 'ids' => [ 702 ], ],
 		];
 	}
 
+	/**
+	 * Flatten every gateway id referenced by {@see get_config()}.
+	 *
+	 * @return array
+	 */
 	public function get_ids(): array {
 		$return = [];
 
@@ -131,6 +140,11 @@ class Config {
 		return $return;
 	}
 
+	/**
+	 * PayPo inline description (Classic).
+	 *
+	 * @return string
+	 */
 	private function get_paypo_html_info(): string {
 		return sprintf( ' <span><span class="payment-method-description">%s </span>
                             <span class="payment-method-help-text">%s</span><a href="https://start.paypo.pl/" target="_blank"><span style=""><br>%s</a></span>',
@@ -143,6 +157,11 @@ class Config {
 	}
 
 
+	/**
+	 * PayPo inline description (Blocks).
+	 *
+	 * @return string
+	 */
 	private function get_paypo_html_info_for_block(): string {
 		return sprintf( '<span>%s</span><span class="atp-payment-method-help-text">%s</span><a href="https://start.paypo.pl/" target="_blank"><span style=""><br>%s</a>',
 			__( 'Pick up your purchases, check them out and pay later - in 30 days or in convenient installments.',
@@ -153,6 +172,11 @@ class Config {
 		);
 	}
 
+	/**
+	 * BLIK-0 inline form (Classic).
+	 *
+	 * @return string
+	 */
 	private function get_blik0_html_info(): string {
 		ob_start();
 		blue_media()->locate_template( 'blik_0.php' );
@@ -162,6 +186,11 @@ class Config {
 		return $blik0_html;
 	}
 
+	/**
+	 * Google Pay inline form (Classic).
+	 *
+	 * @return string
+	 */
 	private function get_gpay_html_info(): string {
 		ob_start();
 		blue_media()->locate_template( 'google_pay.php',
@@ -172,6 +201,11 @@ class Config {
 		return $html;
 	}
 
+	/**
+	 * Alior installments inline description (Classic).
+	 *
+	 * @return string
+	 */
 	private function get_alior_html_info(): string {
 		return sprintf( ' <span><span class="payment-method-description">%s </span>
                             <a href="https://kalkulator.raty.aliorbank.pl/init?supervisor=B776&promotionList=B" target="_blank"><span style="">%s</a></span>',
@@ -181,6 +215,11 @@ class Config {
 		);
 	}
 
+	/**
+	 * Alior installments inline description (Blocks).
+	 *
+	 * @return string
+	 */
 	private function get_alior_html_info_for_block(): string {
 		return sprintf( '<span>%s</span><a href="https://kalkulator.raty.aliorbank.pl/init?supervisor=B776&promotionList=B" target="_blank"><span>%s</a>',
 			__( 'Spread the payment into convenient installments and buy without any problems.',
@@ -189,24 +228,55 @@ class Config {
 		);
 	}
 
+	/**
+	 * Generic plain-description wrapper markup.
+	 *
+	 * @param string $text The description text.
+	 *
+	 * @return string
+	 */
 	private function get_desc_html_info( string $text ): string {
 		return sprintf( ' <span><span class="payment-method-description">%s </span>',
 			$text
 		);
 	}
 
+	/**
+	 * Hides the Apple Pay channel row on browsers without `window.ApplePaySession`
+	 * (Safari/Apple-device only -- Chromium-based browsers, including on macOS,
+	 * never expose it). Selector updated for CHECKOUT-REWRITE CR-2's markup
+	 * (`.atp-channel--apple-pay`, see `Channel_Item_Renderer::render_gateway()`) --
+	 * the old `.bm-apple-pay`/`.bm-group-*`/`.bm-payment-channel-item` selectors this
+	 * previously targeted no longer exist in the DOM since CR-2's rewrite, which
+	 * silently broke this check (Apple Pay stayed visible on every browser; CR-7
+	 * live staging feedback). CR-2 also flattened the old "group wrapper" markup
+	 * entirely, so there is no longer a parent group element to additionally hide
+	 * when it would otherwise be left empty.
+	 *
+	 * @return string
+	 */
 	public static function get_applepay_check_script(): string {
 		return "<script>jQuery(document).ready(function () {
     if (!window.ApplePaySession) {
-        var applePayItem = jQuery('.bm-apple-pay').css('display', 'none');
-        var applePayGroup = applePayItem.closest('[class*=\"bm-group-\"]');
-        var visibleSiblingsLeft = applePayGroup.find('li.bm-payment-channel-item').filter(function () {
-            return jQuery(this).css('display') !== 'none';
-        }).length;
-        if (visibleSiblingsLeft === 0) {
-            applePayGroup.css('display', 'none');
-        }
+        jQuery('.atp-channel--apple-pay').css('display', 'none');
     }
 })</script>";
+	}
+
+	/**
+	 * Hides the Apple Pay badge in the header summary strip on browsers without
+	 * `window.ApplePaySession` -- the badge list is built server-side
+	 * (`Brand_Strip_Service`) and has no way to know about this browser-only
+	 * capability, so without this it kept showing a badge for an option the
+	 * channel list correctly omits (CR-7 live staging feedback).
+	 *
+	 * @return string
+	 */
+	public static function get_apple_pay_badge_check_script(): string {
+		return '<script>jQuery(document).ready(function () {
+    if (!window.ApplePaySession) {
+        jQuery(\'.atp-gateway__badge[data-gateway-id="' . Blue_Media_Gateway::APPLE_PAY_CHANNEL . '"]\').css(\'display\', \'none\');
+    }
+})</script>';
 	}
 }

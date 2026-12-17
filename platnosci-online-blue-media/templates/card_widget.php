@@ -5,6 +5,8 @@
  * @package bm-woocommerce
  */
 
+use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -52,7 +54,7 @@ $autopay_cw_wait_msg   = __( 'Enter your card details in the form above to place
 static $autopay_card_widget_classic_js_added = false;
 if ( ! $autopay_card_widget_classic_js_added && wp_script_is( 'autopay_card_widget', 'enqueued' ) ) {
 	$autopay_card_widget_classic_js_added = true;
-	$autopay_cw_inline_js = <<<'JS'
+	$autopay_cw_inline_js                 = <<<'JS'
 (function (window, document) {
 	'use strict';
 
@@ -108,7 +110,7 @@ if ( ! $autopay_card_widget_classic_js_added && wp_script_is( 'autopay_card_widg
 	}
 
 	function isCardWidgetPaymentSelected() {
-		return getSelectedPaymentMethod() === 'bluemedia' && getSelectedBmPaymentChannel() === '1500';
+		return getSelectedPaymentMethod() === 'bluemedia' && getSelectedBmPaymentChannel() === '__AUTOPAY_CARD_CHANNEL_ID__';
 	}
 
 	/**
@@ -393,5 +395,12 @@ if ( ! $autopay_card_widget_classic_js_added && wp_script_is( 'autopay_card_widg
 	}
 })(window, document);
 JS;
+	// Nowdoc (<<<'JS') content is a literal string -- PHP tags are never parsed
+	// inside it, so the channel ID is substituted here instead of interpolated above.
+	$autopay_cw_inline_js = str_replace(
+		'__AUTOPAY_CARD_CHANNEL_ID__',
+		(string) (int) Blue_Media_Gateway::CARD_CHANNEL,
+		$autopay_cw_inline_js
+	);
 	wp_add_inline_script( 'autopay_card_widget', $autopay_cw_inline_js, 'after' );
 }

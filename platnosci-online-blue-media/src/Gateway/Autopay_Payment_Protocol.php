@@ -122,15 +122,34 @@ final class Autopay_Payment_Protocol {
 	public const FIELD_RECURRING_ACTION = 'RecurringAction';
 
 	/**
+	 * BLIK authorization code (Hash-order position 44). Never persisted to
+	 * order meta (`bm_transaction_init_params`) -- see
+	 * `Blue_Media_Gateway::process_blik_recurring_init_via_pretransaction()`.
+	 */
+	public const FIELD_AUTHORIZATION_CODE = 'AuthorizationCode';
+
+	/**
+	 * Hash-order position 63. Sent as the literal string 'true' (never a PHP bool --
+	 * both the hash and the HTTP form body stringify `true` as '1') at
+	 * `INIT_WITH_PAYMENT`, so Autopay aborts instead of charging a first payment
+	 * with no working recurring instrument when the customer's bank doesn't
+	 * support recurring BLIK.
+	 */
+	public const FIELD_BLIK_PP_REFUSE_NOT_SUPPORTED = 'BlikPPRefuseNotSupported';
+
+	/**
 	 * Documented `RecurringAction` values (Dodatek, field #36 of "Lista
 	 * parametrów rozpoczęcia transakcji"). `DEACTIVATE` is documented as a valid
 	 * value of this field but is NOT how this codebase performs deactivation --
 	 * see {@see self::HTTP_PATH_DEACTIVATE_RECURRING}, the dedicated, separately
-	 * documented endpoint used instead (rozdz. 1.5.3.1).
+	 * documented endpoint used instead (rozdz. 1.5.3.1). `INIT_WITHOUT_PAYMENT`
+	 * is BLIK-only, WhiteLabel-only, zero starting amount (Dodatek).
 	 */
 	public const RECURRING_ACTION_INIT_WITH_PAYMENT = 'INIT_WITH_PAYMENT';
 
 	public const RECURRING_ACTION_INIT_WITH_REFUND = 'INIT_WITH_REFUND';
+
+	public const RECURRING_ACTION_INIT_WITHOUT_PAYMENT = 'INIT_WITHOUT_PAYMENT';
 
 	public const RECURRING_ACTION_AUTO = 'AUTO';
 

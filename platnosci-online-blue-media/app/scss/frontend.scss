@@ -8,6 +8,18 @@
     }
 
     > li.wc_payment_method.payment_method_bluemedia {
+        // <li> holds 3 direct children in WC's own template (input, label, the
+        // payment_box content div) -- flex+wrap puts input/label side by side on
+        // row 1 and lets the (normally hidden-until-chosen) payment_box drop to
+        // its own full-width row below, instead of squeezing in as a 3rd column
+        // (CR-7 visual-parity pass: the radio was previously only inline-aligned
+        // against the label's own flow, which put it above/beside the label
+        // unpredictably once the label itself became multi-row).
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        column-gap: 8px;
+
         img {
             float: unset !important;
             max-height: unset !important;
@@ -15,276 +27,351 @@
         }
 
         > input {
-            vertical-align: middle;
+            flex: 0 0 auto;
+            // Nudge so the radio centers against row 1 (the title) specifically,
+            // not the vertical center of the whole 2-row header -- label below is
+            // a 2-row grid, the radio itself only ever represents row 1's choice.
+            margin-top: 5px;
         }
 
         > label {
-            display: inline-flex;
+            flex: 1 1 auto;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
             align-items: center;
+            column-gap: 10px;
+            row-gap: 4px;
+            // Title is WC's own bare text node (no wrapper element to target) --
+            // row 1/col 1 by grid auto-placement; weight/size set here instead,
+            // overridden back down on .atp-gateway__summary-text below so the
+            // second row doesn't inherit it.
+            font-weight: 600;
 
             > img {
-                margin-left: 15px;
+                grid-column: 2;
+                grid-row: 1;
+                margin-left: 0;
+                width: auto;
+                max-width: 94px;
+                height: 24px;
+                object-fit: contain;
+            }
+
+            // Dynamic brand badge strip + resolved description text (CHECKOUT-REWRITE
+            // CR-6, absorbs AP-180-10) appended via woocommerce_gateway_icon filter
+            // (Hooks::append_brand_icon_strip) -- real, currently-available channel
+            // icons (max 5) plus the merchant's own configured description (moved here
+            // from the old standalone paragraph above the channel list, to match the
+            // reference's single `.ap-gateway-summary` location), not the old static
+            // safe-brands.png. Explicit grid placement (not flex-basis:100%) puts it
+            // on its own row spanning both columns, under the title+logo row above.
+            .atp-gateway__summary {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+            }
+
+            .atp-gateway__summary-text {
+                // min-width:0 -- without it, a flex item with white-space:nowrap
+                // refuses to shrink below its full text width (flex's own
+                // min-width:auto default), which was pushing the whole gateway row
+                // wider than the viewport on mobile (CR-7 live staging feedback).
+                min-width: 0;
+                flex: 1 1 auto;
+                font-size: .85em;
+                font-weight: 400;
+                color: #393939;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .atp-gateway__summary-logos {
+                display: flex;
+                flex: 0 0 auto;
+                gap: 6px;
+            }
+
+            .atp-gateway__badge {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                width: 36px;
+                height: 36px;
+                overflow: hidden;
+                border: 1px solid #E1E1E1;
+                border-radius: 50%;
+                background: #fff;
+
+                // Image fills the circle edge-to-edge and is clipped by the
+                // parent's overflow:hidden -- it must never fall short of the
+                // border nor spill past it. !important matches the Blocks side
+                // (see its app.scss) so both stay defensible against the same
+                // kind of theme/WC-core img reset even though Classic isn't hit
+                // by it today.
+                img {
+                    width: 100% !important;
+                    height: 100% !important;
+                    max-width: none !important;
+                    max-height: none !important;
+                    object-fit: cover !important;
+                    object-position: center !important;
+                }
+
+                // Circle itself never shrinks below 36px except on mobile, where
+                // it stays fixed at 28px regardless of viewport width.
+                @media only screen and (max-width: 480px) {
+                    width: 28px;
+                    height: 28px;
+                }
             }
         }
 
         > .payment_box.payment_method_bluemedia {
+            // Full-width row of its own below input+label (see the <li> flex-wrap
+            // comment above) -- without this it would try to sit as a 3rd flex
+            // item squeezed beside the radio/label instead of dropping below them.
+            flex-basis: 100%;
+
             .payment_box.payment_method_bacs {
                 padding: 0;
 
+                // First-class channel-list markup (CHECKOUT-REWRITE CR-2) -- deliberately
+                // does NOT reuse WooCommerce's shipping-method classes/ID, which a theme's
+                // own shipping-method CSS could otherwise leak onto (a real production
+                // incident, see docs/tasks/CHECKOUT-REWRITE/synthesis.md). Channel display
+                // order comes from DOM/API order (admin drag-and-drop), never a fixed CSS
+                // layout -- no grid-template-areas here by design.
                 > .bm-payment-channels-wrapper {
-                    ul.woocommerce-shipping-methods {
-                        display: grid;
-                        grid-template-areas:
-                            "blik"
-                            "carts"
-                            "pbl"
-                            "wallets"
-                            "fr"
-                            "installment";
-                        grid-template-rows: auto;
-                        grid-auto-columns: auto;
+                    .atp-channel-list {
+                        margin: 8px 0 0;
+                        padding: 0;
+                        list-style: none;
+                    }
 
-                        > div {
-                            margin: 8px 0;
+                    // One shared row skeleton for every top-level channel AND the
+                    // "Przelew internetowy" bank-group disclosure trigger (which is just
+                    // a channel whose own detail slot happens to hold a bank grid instead
+                    // of an inline widget -- see Channel_List_Renderer) -- so both get the
+                    // same border/selection treatment for free, with nothing extra to keep
+                    // in sync between them.
+                    .atp-channel {
+                        display: flex;
+                        flex-direction: column;
+                        justify-content: flex-start;
+                        // ~7px gaps / ~48px collapsed row height at the reference's own
+                        // width, kept as a proportion, not copied verbatim (CR-7
+                        // visual-parity pass) -- extra height comes from the expanded
+                        // detail area, never from the row's own padding.
+                        margin-bottom: 6px;
+                        // 16px, was 10px -- the reference insets the channel
+                        // heading by 18px (.ap-channel-heading padding: 9px 18px);
+                        // 10px read as "teksty za blisko krawedzi" in client
+                        // review. Slightly under the reference's own 18px because
+                        // our rows render in narrower columns than its 600px
+                        // canvas (Classic's list measures 279px live).
+                        padding: 0 16px;
+                        border: 1px solid #E1E1E1 !important;
+                        // Explicit, not inherited -- keeps the row the same neutral
+                        // white regardless of theme/WC Blocks default backgrounds
+                        // (CR-7 visual-parity pass, point 4: unify what the plugin
+                        // itself controls between Classic and Blocks).
+                        background: #fff;
 
-                            > li {
-                                justify-content: flex-start;
-                                margin-bottom: 0;
+                        &:last-child {
+                            margin-bottom: 0;
+                        }
 
-                                > ul {
-                                    margin-left: 0;
-                                    width: 100%;
+                        &--selected {
+                            border: 1px solid #2A90F6 !important;
 
-                                    li.bm-payment-channel {
-                                        &-item,
-                                        &-group-item {
-                                            border: 1px solid transparent !important;
-                                            justify-content: flex-start;
-                                            margin-bottom: 0;
-                                            padding: 5px;
+                            > .atp-channel__detail {
+                                display: block;
+                                margin-top: 5px;
 
-                                            &.selected,
-                                            &.bm-selected-group {
-                                                border: 1px solid #87ca8d !important;
-                                            }
-
-                                            > label {
-                                                display: flex;
-                                                align-items: center;
-                                                column-gap: 5px;
-                                                cursor: pointer;
-                                                font-size: .9em;
-                                                text-indent: initial;
-                                                min-height: 100px;
-                                                @media only screen and (max-width: 375px) {
-                                                    min-height: 75px;
-                                                }
-
-                                                > input {
-                                                    &[type="radio"] {
-                                                        cursor: pointer;
-                                                        margin-left: 0;
-                                                        max-width: 1.5em;
-                                                    }
-                                                }
-
-                                                .bm-payment-channel-method-logo,
-                                                .bm-payment-channel-group-method-logo {
-                                                    display: initial;
-                                                    height: unset;
-                                                    max-width: 90px;
-                                                    width: 100%;
-                                                }
-
-                                                .bm-payment-channel-method-name,
-                                                .bm-payment-channel-group-method-name {
-                                                    word-wrap: break-word;
-                                                }
-                                            }
-
-                                            > span.bm-payment-channel-method-desc {
-                                                display: none;
-                                                font-size: .9em;
-                                            }
-                                        }
-
-                                        &-item {
-
-                                            &.selected {
-                                                flex-direction: column;
-
-                                                span {
-                                                    text-align: start;
-                                                }
-
-                                                > span.bm-payment-channel-method-desc {
-                                                    display: initial;
-                                                    margin-top: 5px;
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            &.bm-group {
-                                &-blik {
-                                    grid-area: blik;
-
-                                    .bm-blik {
-                                        &-overlay {
-                                            display: none;
-                                            position: fixed;
-                                            top: 50%;
-                                            left: 50%;
-                                            transform: translate(-50%, -50%);
-                                            z-index: 9999;
-                                            background-color: rgba(255, 255, 255, 1);
-                                            border: #CCC5C5 1px solid;
-                                            border-radius: 10px;
-                                            box-shadow: 5px 5px 10px;
-                                            color: #CCC5C5;
-                                            font-size: 33px;
-                                            padding: 1.3em;
-                                            height: max-content;
-                                            max-width: 600px;
-                                            width: 80vw;
-
-                                            p {
-                                                text-align: center;
-
-                                                &::after {
-                                                    content: "";
-                                                    display: block;
-                                                    background-image: url("https://platnosci.bm.pl/pomoc/grafika/509.gif");
-                                                    background-size: cover;
-                                                    background-position: center center;
-                                                    margin: 10px auto 0;
-                                                    height: 55px;
-                                                    width: 123px;
-                                                }
-
-                                                span {
-                                                    display: inline-block;
-                                                    text-align: center !important;
-
-                                                    &.bm-blik-overlay-status {
-                                                        font-weight: bold;
-
-                                                        &--success {
-                                                            color: #0e7b17;
-                                                        }
-
-                                                        &--process {
-                                                            color: #CCC5C5;
-                                                        }
-
-                                                        &--error {
-                                                            color: #A7301F;
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        &-code-wrapper {
-                                            > * {
-                                                display: block;
-                                            }
-
-                                            input {
-                                                margin-right: 0;
-                                                width: 100%;
-                                            }
-                                        }
-                                    }
-                                }
-
-                                &-karta-platnicza,
-                                &-platnosc-karta {
-                                    grid-area: carts;
-                                }
-
-                                &-portfel-elektroniczny,
-                                &-przelew-internetowy,
-                                &-apple_pay,
-                                &-google_pay {
-                                    grid-area: wallets;
-                                }
-
-                                &-pbl {
-                                    grid-area: pbl;
-                                }
-
-                                &-raty-online {
-                                    grid-area: installment;
-                                }
-
-                                &-szybki-przelew {
-                                    grid-area: fr;
-                                }
-
-                                &-apple-pay {
+                                // Safety net only -- Channel_Item_Renderer::wrap_detail()
+                                // already drops the slot entirely when it would render
+                                // blank, so this catches anything that still reaches the
+                                // DOM with no content. Without it, the slot's own
+                                // padding + this margin expand a selected row by ~19px of
+                                // dead space on channels with nothing to show (Visa
+                                // Mobile, PayPo -- client review 2026-11). Nested here,
+                                // not alongside &__detail, so it out-specifies the
+                                // display:block directly above it.
+                                &:empty {
                                     display: none;
                                 }
+                            }
+                        }
 
-                                &-expandable {
-                                    .bm-group-expandable-wrapper {
-                                        display: none;
-                                        flex-wrap: wrap;
-                                        gap: 5px;
-                                        &.active {
-                                            display: flex;
-                                        }
+                        &__label {
+                            display: flex;
+                            align-items: center;
+                            column-gap: 10px;
+                            cursor: pointer;
+                            font-size: .9em;
+                            text-indent: initial;
+                            width: 100%;
+                            border: 0;
+                            background: none;
+                            text-align: left;
+                        }
 
-                                        > li {
-                                            display: block;
-                                            position: relative;
-                                            width: auto;
+                        &__radio {
+                            cursor: pointer;
+                            margin-left: 0;
+                            max-width: 1.5em;
+                            flex: 0 0 auto;
+                        }
 
-                                            > label {
-                                                display: block;
-                                                margin: 0;
-                                                min-height: unset;
-                                                @media only screen and (max-width: 375px) {
-                                                    min-height: unset;
-                                                }
+                        // Fixed-width slot so radio/logo/name columns line up
+                        // identically regardless of channel -- width matches the
+                        // reference's own brand-slot column, but height is short
+                        // (28px, not a square) so object-fit:contain sizes each logo
+                        // to its OWN proportions (BLIK/card/transfer logos are not the
+                        // same shape) instead of all reading as uniform square icons,
+                        // and so the row doesn't carry extra height nobody asked for
+                        // (CR-7 visual-parity pass; was 64x64, read oversized/square).
+                        &__brand {
+                            // Fixed, viewport-independent size -- no mobile
+                            // override: user judged 48px too small and 64px too
+                            // large (live comparison), landing on 52px; applies
+                            // identically on desktop and mobile.
+                            flex: 0 0 72px;
+                            width: 72px;
+                            height: 52px;
+                            object-fit: contain;
+                        }
 
-                                                > input {
-                                                    &[type="radio"] {
-                                                        display: block !important;
-                                                        height: 100%;
-                                                        width: 100%;
-                                                        margin-right: 0;
-                                                        position: absolute;
-                                                        top: 0;
-                                                        left: 0;
-                                                        opacity: 0;
-                                                        z-index: 2;
-                                                    }
-                                                }
+                        &__name {
+                            flex: 1 1 auto;
+                            font-weight: 400;
+                            word-wrap: break-word;
+                        }
 
-                                                .bm-payment-channel-method-logo {
-                                                    width: 65px;
-                                                    height: 65px;
-                                                    object-fit: contain;
-                                                    margin-left: auto;
-                                                    margin-right: auto;
-                                                    min-height: unset;
-                                                }
+                        &__detail {
+                            display: none;
+                            // Explicit px, deliberately NOT em (which this was until
+                            // the client's 2026-11 review): Classic's row inherits the
+                            // theme's 16px while Blocks' inherits 14px, so one `em`
+                            // rule produced two different real sizes on the two
+                            // surfaces -- measured live at 17.6px here vs 12.6px in
+                            // Blocks. At 17.6px the API-supplied description rendered
+                            // LARGER than the channel's own name (14.4px), which is
+                            // what the client flagged as "opis przy bliku za duzym
+                            // fontem". 14px matches the reference's own
+                            // .ap-blik-label/.ap-later-detail and now resolves
+                            // identically on both surfaces. The earlier .9em -> 1.1em
+                            // bump (CR-7 follow-up, made because normalizing heading
+                            // sizes shrank payway_desc too far) stays satisfied: 14px
+                            // is still above the 12.6px that rule was reacting to.
+                            font-size: 14px;
+                            line-height: 1.45;
+                            // The reference insets the expanded detail further than the
+                            // heading and closes it with a bottom gap
+                            // (.ap-channel-detail padding: 0 22px 18px vs
+                            // .ap-channel-heading padding: 9px 18px). .atp-channel's own
+                            // 16px already covers the heading; this adds the remaining
+                            // side inset (16 + 6 = 22px) plus the bottom gap, which was
+                            // missing entirely -- content sat flush on the row's border.
+                            padding: 0 6px 14px;
 
-                                                > p {
-                                                    display: none;
-                                                }
-                                            }
+                            @media only screen and (max-width: 480px) {
+                                font-size: 13px;
+                                padding: 0 2px 12px;
+                            }
 
-                                            > span.bm-payment-channel-method-desc {
-                                                margin-top: 0 !important;
-                                            }
-                                        }
-                                    }
+                            // Normalizes heading/paragraph markup the Autopay API may
+                            // ship inside a gateway's own description HTML (e.g. BNPL
+                            // BLIK's <div class="payway_desc">, see
+                            // Channel_Item_Renderer::resolve_detail_html()) -- without
+                            // this, raw <h1>-<h6>/<p> tags fall back to the theme's own
+                            // heading sizes, producing a jarring size jump between
+                            // lines (user-reported). Our own widgets rendered in this
+                            // same slot (BLIK-0/Card Widget/GPay) never use heading
+                            // tags, so this can't clash with them.
+                            h1, h2, h3, h4, h5, h6 {
+                                margin: 0 0 4px;
+                                font-weight: 600;
+                                line-height: 1.3;
+                            }
+
+                            h1 {
+                                font-size: 1.2em;
+                            }
+
+                            h2 {
+                                font-size: 1.1em;
+                            }
+
+                            h3, h4, h5, h6 {
+                                font-size: 1em;
+                            }
+
+                            p {
+                                margin: 0 0 6px;
+
+                                &:last-child {
+                                    margin-bottom: 0;
                                 }
                             }
+                        }
+                    }
+
+                    // Bank tile grid (inside the "Przelew internetowy" channel's own
+                    // detail slot). Flex-wrap with a fixed tile size, not a fixed
+                    // column count -- a hardcoded 7/5 column split (previous version)
+                    // looked fine at the two breakpoints it was tuned for, but
+                    // overflowed/crowded at everything in between (e.g. tablet widths,
+                    // live staging feedback CR-7). Wrapping a constant-size tile adapts
+                    // continuously to whatever width the row actually has, with no
+                    // breakpoint to get wrong and no possibility of overflow.
+                    .atp-group__grid {
+                        display: none;
+                        flex-wrap: wrap;
+                        gap: 8px;
+                        margin-top: 8px;
+                        margin-bottom: 8px;
+
+                        &--expanded {
+                            display: flex;
+                        }
+                    }
+
+                    // Plain buttons, not radios (banks are "an option under an option",
+                    // not on the same checkout level as top-level channels, see
+                    // docs/tasks/CHECKOUT-REWRITE/design.md §6) -- the whole tile is the
+                    // hit target natively, no absolutely-positioned opacity:0 radio
+                    // overlay hack needed.
+                    .atp-bank {
+                        flex: 0 0 auto;
+                        box-sizing: border-box;
+                        width: 52px;
+                        height: 52px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        padding: 2px;
+                        border: 1px solid #E1E1E1;
+                        // No radius: matches reference (.ap-bank border-radius:0) and
+                        // Blocks' equivalent, both already square-cornered.
+                        border-radius: 0;
+                        background: none;
+                        cursor: pointer;
+
+                        img {
+                            width: 100%;
+                            height: 100%;
+                            object-fit: contain;
+                        }
+
+                        &--selected {
+                            border-color: #2A90F6;
+                            box-shadow: 0 0 0 1px #2A90F6 inset;
                         }
                     }
                 }
@@ -293,68 +380,6 @@
     }
 }
 
-/*
- * Make classic card channel row match Checkout Block payment row look.
- */
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item {
-    border: 1px solid #f1f1f1 !important;
-    margin-top: 15px;
-    padding: 16px !important;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item.selected,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item.selected {
-    border-color: #006ec7 !important;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label {
-    min-height: calc(50px + 32px) !important;
-    column-gap: 0;
-    font-size: 1em;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label > input[type="radio"],
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label > input[type="radio"] {
-    display: none !important;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label .bm-payment-channel-method-logo,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label .bm-payment-channel-method-logo {
-    width: 50px !important;
-    max-width: 50px !important;
-    padding-right: 25px;
-    background-color: transparent !important;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label .bm-payment-channel-method-name,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label .bm-payment-channel-method-name {
-    margin: 0;
-    font-size: 1em;
-    font-weight: 600;
-    line-height: 1.25;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item.selected > span.bm-payment-channel-method-desc,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item.selected > span.bm-payment-channel-method-desc {
-    margin-top: 10px !important;
-    font-size: 1em;
-}
-
-@media only screen and (max-width: 480px) {
-    #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item,
-    #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item {
-        padding: 12px !important;
-    }
-
-    #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label .bm-payment-channel-method-logo,
-    #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label .bm-payment-channel-method-logo {
-        width: 42px !important;
-        max-width: 42px !important;
-        padding-right: 16px;
-    }
-}
 
 /*
  * Classic checkout card widget styling aligned with Checkout Block card widget.
@@ -374,9 +399,17 @@
         }
 
         .bm-card-widget__iframe-wrapper {
-            border: 1px solid #dcdcdc;
+            // Same border token as every other channel row/tile (AP-180-5/AP-180-8),
+            // was a slightly different grey (#dcdcdc) before.
+            border: 1px solid #E1E1E1;
             border-radius: 4px;
-            padding: 0;
+            // Was 0, which left the Autopay widget's own content (3D Secure badges,
+            // the "Platnosc karta jest zaszyfrowana..." paragraph) sitting flush
+            // against this border -- the client's "teksty widgetu sa za blisko
+            // krawedzi". The iframe body is served from the Autopay domain and is
+            // outside this plugin's control (see AP-180 README), so the inset has to
+            // come from the wrapper we do own.
+            padding: 12px;
             background: #fff;
         }
 
@@ -405,12 +438,231 @@
                 margin-bottom: 8px;
             }
 
+            .bm-card-widget__iframe-wrapper {
+                padding: 10px;
+            }
+
             .bm-card-widget__iframe-wrapper iframe,
             .bm-card-widget__iframe {
                 min-height: 280px;
             }
         }
     }
+}
+
+/*
+ * BLIK-0 confirmation overlay + 6-digit boxed code field (AP-180-8).
+ */
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia {
+    .bm-blik {
+        &-overlay {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 9999;
+            background-color: rgba(255, 255, 255, 1);
+            // #CCC5C5 was 1.70:1 on white, failing WCAG 1.4.3
+            // (text) and 1.4.11 (border); #767676 passes both
+            // at 4.54:1 (AP-180-3).
+            border: #767676 1px solid;
+            border-radius: 10px;
+            box-shadow: 5px 5px 10px;
+            color: #767676;
+            font-size: 33px;
+            padding: 1.3em;
+            height: max-content;
+            max-width: 600px;
+            width: 80vw;
+
+            &.active {
+                display: block;
+            }
+
+            p {
+                text-align: center;
+
+                &::after {
+                    content: "";
+                    display: block;
+                    background-image: url("https://platnosci.bm.pl/pomoc/grafika/509.gif");
+                    background-size: cover;
+                    background-position: center center;
+                    margin: 10px auto 0;
+                    height: 55px;
+                    width: 123px;
+                }
+
+                span {
+                    display: inline-block;
+                    text-align: center !important;
+
+                    &.bm-blik-overlay-status {
+                        font-weight: bold;
+
+                        &--success {
+                            color: #0e7b17;
+                        }
+
+                        &--process {
+                            // #CCC5C5 was 1.70:1 on white, failing
+                            // WCAG 1.4.3 (needs 4.5:1) -- #767676 is
+                            // the standard minimum-gray AA passes at
+                            // 4.54:1 (AP-180-3).
+                            color: #767676;
+                        }
+
+                        &--error {
+                            color: #A7301F;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Instruction text (label + hint, stacked) left, code field right, in one
+        // row when there's room; flex-wrap alone handles narrow columns -- once
+        // text+field no longer both fit, the field drops to its own line. No
+        // breakpoint involved, which matters because Classic's payment column is
+        // already only ~279px wide at a 1280px viewport in some themes.
+        &-code-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            column-gap: 16px;
+            row-gap: 8px;
+        }
+
+        // The hint used to be a flex item of its own with flex-basis:100%, which
+        // forced it onto a full-width row BELOW the 44px-tall code field -- so the
+        // two sentences of one instruction ended up ~28px apart with the field
+        // wedged between them ("odleglosc wierszy jest bardzo duza", client review
+        // 2026-11). Grouping them in .bm-blik-code-text (see templates/blik_0.php)
+        // keeps them as one block, and keeps the whole widget near the reference's
+        // own single-row .ap-blik-detail height.
+        &-code-text {
+            flex: 1 1 200px;
+            min-width: 0;
+
+            > label {
+                display: block;
+                margin: 0 0 2px;
+            }
+        }
+
+        // Secondary to the label above it -- same token as .bm-card-widget__help,
+        // which plays the identical "supporting note" role in the card channel.
+        &-code-hint {
+            display: block;
+            font-size: 13px;
+            line-height: 1.35;
+            color: #555555;
+        }
+
+        .bluemedia-simple-status-box {
+            flex-basis: 100%;
+        }
+
+        // 6-digit code field (AP-180-8): digits are rendered monospace with
+        // letter-spacing equal to one "cell" width, and the input is left-padded by
+        // half a cell so each character centers over its own underline below. A
+        // fixed cell size (not % of the row) is what makes the input's
+        // letter-spacing and the underline grid line up reliably.
+        &-code-field {
+            --bm-blik-cell: 34px;
+            position: relative;
+            flex: 0 0 auto;
+            width: calc(var(--bm-blik-cell) * 6 + 24px);
+            height: 44px;
+            background: #F3F3F3;
+            border-radius: 4px;
+
+            // Any input, not #bluemedia_blik_code specifically: BLIK-0 and BLIK
+            // Recurring each have their own input id (both can be offered on one
+            // checkout), but there is exactly one input inside this field in both
+            // cases, so the shared class is the honest hook -- an id-based rule is
+            // what left 524 with an unstyled plain input (client review 2026-11).
+            input {
+                display: block;
+                position: relative;
+                z-index: 1;
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0 0 10px calc(12px + (var(--bm-blik-cell) - 1ch) / 2);
+                border: 0;
+                border-radius: 4px;
+                background: transparent;
+                font: 20px/1.2 "Courier New", Courier, monospace;
+                letter-spacing: calc(var(--bm-blik-cell) - 1ch);
+            }
+        }
+
+        &-code-lines {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            bottom: 12px;
+            pointer-events: none;
+
+            span {
+                height: 1px;
+                margin: 0 6px;
+                background: #929292;
+            }
+        }
+    }
+}
+
+/*
+ * Classic checkout Google Pay styling (AP-180-8) -- moved out of the inline
+ * <style> block that used to live in templates/google_pay.php (CLAUDE.md: no
+ * style blocks in templates/components). Values unchanged, position within the
+ * channel row unchanged -- see AP-180-8.md for the still-open question about
+ * whether the button should move into the channel heading row.
+ */
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia {
+    .atp-gpay-wrapper {
+        padding: 10px 0 4px;
+    }
+
+    .atp-gpay-subtitle {
+        margin: 14px 0 18px;
+        padding: 2px 0 0 2px;
+        font-size: 13px;
+        color: #555555;
+    }
+
+    // No display:none here any more -- this is an aria-live="assertive"/
+    // role="alert" region. An element hidden via display:none is pulled out of
+    // the accessibility tree entirely, so later toggling it back to visible
+    // (as the old code did, text never changing) is NOT a reliable live-region
+    // announcement trigger in Safari/VoiceOver (confirmed live-tested gap --
+    // the error was visually showing but never announced). The region now
+    // stays permanently present and visually empty; JS inserts/clears its
+    // actual text content instead of toggling display, which both browsers
+    // and VoiceOver treat as a real, announceable mutation.
+    .atp-gpay-terms-error {
+        margin-top: 10px;
+        font-size: 13px;
+        color: #c20000;
+
+        &:empty {
+            margin-top: 0;
+        }
+
+        &__strong {
+            font-weight: 600;
+        }
+    }
+}
+
+#payment .payment_methods li .atp-gpay-subtitle {
+    margin-bottom: 18px !important;
 }
 
 /* Redirect overlay */
@@ -440,37 +692,137 @@
     }
 }
 
-/* Compatibility with Astra theme - start */
+/*
+ * Compatibility with Astra theme - start.
+ * CHECKOUT-REWRITE CR-2b: the channel list no longer carries WooCommerce's
+ * shipping-method ID/classes at all (that reuse is exactly what this rewrite
+ * eliminates -- see docs/tasks/CHECKOUT-REWRITE/synthesis.md) -- only the
+ * functional effect (resetting the padding/margin Astra's own theme CSS forces
+ * onto this list) is carried forward, retargeted at the new .atp-channel class.
+ */
 body.theme-astra {
     .woocommerce-checkout #payment .payment_method_bluemedia img {
-	    margin: 0;
+        margin: 0;
     }
 
     .payment_box.payment_method_bluemedia > .bm-payment-channels-wrapper {
         margin-left: 0;
     }
 
-    .woocommerce .woocommerce-checkout #payment ul.wc_payment_methods li.payment_method_bluemedia ul#shipping_method li {
-        padding-left: 0;
-
-        .bm-payment-channel-item,
-        .bm-payment-channel-group-item {
-            padding: 5px;
-        }
+    .woocommerce .woocommerce-checkout #payment ul.wc_payment_methods li.payment_method_bluemedia .atp-channel-list .atp-channel {
+        padding: 0 16px;
     }
 }
 /* Compatibility with Astra theme - end */
 
 /*
- * Keep classic checkout order consistent with admin drag-and-drop.
- * We intentionally disable hardcoded grid areas so DOM order wins.
+ * No custom .atp-channel:focus-within outline here. That compensating rule
+ * (added AP-180-1/AP-180-2, tuned in AP-180-8) only ever existed because the
+ * radio was made visually-hidden back then (invisible, so it had no native
+ * focus ring of its own) -- AP-180-7 later made the radio dot visible on every
+ * channel again, but nobody removed the now-redundant compensator. It doubled
+ * up with .atp-channel--selected's own border, reading as "too strong" once a
+ * channel was both selected and focused (live staging feedback, CR-7). The
+ * radio's native :focus-visible ring (browser default, never suppressed here)
+ * already satisfies WCAG 2.4.7 on its own.
  */
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods {
-    grid-template-areas: none !important;
-    grid-template-columns: 1fr !important;
-    grid-template-rows: none !important;
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .atp-bank:focus-visible {
+    outline: 2px solid #2A90F6;
+    outline-offset: 2px;
 }
 
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div {
-    grid-area: auto !important;
+/*
+ * Visually hidden but still announced by screen readers -- our own utility,
+ * not the theme's .screen-reader-text: that class is guaranteed on every
+ * wp-admin page (WP core ships it there) but NOT on the frontend, where it
+ * only exists if the active theme happens to define it. Used for the
+ * aria-describedby hint text on channels needing a further on-page action
+ * (BLIK code, card widget, Google Pay button, bank picker).
+ */
+.atp-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
+
+/*
+ * BLIK Recurring (524) disclosure + "Available at:" bank-logo list. Markup comes
+ * from Blue_Media_Gateway::get_blik_recurring_description_html(), the single
+ * source shared with block checkout, and lands inside .atp-channel__detail.
+ *
+ * Without these the list renders as full-size raw <img> tags stacked vertically.
+ * Flat and !important-backed, but still scoped under #payment (classic checkout's
+ * payment-methods container; absent from block checkout's DOM) -- this stylesheet
+ * is enqueued unconditionally on every frontend page including the block checkout
+ * page (Plugin::enqueue_frontend_scripts() has no is_checkout() guard around the
+ * wp_enqueue_style() call), so an unscoped selector here would win (via
+ * !important) over block checkout's own correct, non-!important rule for these
+ * same classnames and silently change its logo size too.
+ *
+ * The description/label rules below were nested under the pre-CHECKOUT-REWRITE
+ * channel markup, which no longer exists -- they are re-homed here so both halves
+ * of this widget stay in one place.
+ */
+/*
+ * Sits below .bm-blik-code-wrapper as its sibling -- same position and same
+ * wrapper class as block checkout (DetailRendererRegistry's BlikDetail), so the
+ * recurring-only half of this widget is laid out identically on both surfaces.
+ */
+#payment .bm-blik-recurring-info {
+    margin-top: 8px !important;
+}
+
+#payment .bm-blik-recurring-description {
+    margin: 0 0 8px !important;
+    /* Same token as .bm-blik-code-hint above -- both BLIK channels' supporting text
+       must render identically, on both surfaces. */
+    font-size: 13px !important;
+    line-height: 1.35 !important;
+    color: #555555 !important;
+}
+
+#payment .bm-blik-recurring-banks {
+    margin: 0 0 4px !important;
+}
+
+#payment .bm-blik-recurring-banks-label {
+    display: block !important;
+    margin-bottom: 6px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #555555 !important;
+}
+
+#payment .bm-blik-recurring-banks-list {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+
+/*
+ * Logo size and spacing are BLIK's own requirement for the recurring channel, so
+ * this strip keeps its own sizing rather than inheriting anything from the shared
+ * BLIK styling above. 27px, not the 32px this file used to carry: that was the last
+ * value still differing between classic and block checkout.
+ */
+#payment .bm-blik-recurring-bank {
+    display: flex !important;
+    align-items: center !important;
+
+    img {
+        height: 27px !important;
+        width: auto !important;
+        max-width: 100% !important;
+    }
+}
+

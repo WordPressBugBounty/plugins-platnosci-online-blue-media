@@ -13,6 +13,7 @@ namespace Ilabs\BM_Woocommerce\Gateway\Recurring\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Activation_Watchdog_Job;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Subscription_Store;
 use WP_Post;
 use WPDesk\FlexibleSubscriptions\Subscription\Subscription;
@@ -77,7 +78,38 @@ final class Subscription_Diagnostics_Metabox {
 		$data  = $store->get_recurring_data_ignoring_status( $subscription );
 
 		if ( null === $data ) {
-			echo '<p>' . esc_html__( 'No recurring card instrument was ever linked to this subscription.', 'platnosci-online-blue-media' ) . '</p>';
+			// Deliberately channel-neutral: this panel serves card (1503) and BLIK
+			// (524) alike, and a card-specific wording here read as plainly wrong
+			// on a subscription paid with BLIK.
+			$started = $store->get_activation_started( $subscription );
+
+			// Derived from stored facts, NOT from the background job having run.
+			// Action Scheduler needs WP-Cron (or a system cron, or loopback
+			// requests) to actually fire, and shops disable or break all three --
+			// on such a site the flag below would never be written, and this panel
+			// would keep reporting "nothing stored yet" forever. The activation's
+			// own timestamp is written synchronously at checkout, so this reading
+			// holds whatever the shop's scheduling setup does.
+			$overdue = null !== $started && ( time() - $started ) > Activation_Watchdog_Job::DELAY_SECONDS;
+
+			if ( $store->is_mandate_missing( $subscription ) || $overdue ) {
+				// Same conclusion either way -- reported by the fallback/job, or
+				// read straight off an activation that was accepted and never
+				// finished. The distinction that matters to whoever opens this
+				// screen is "never established", not merely "nothing stored yet".
+				echo '<p style="color:#b32d2e;"><strong>' . esc_html__( 'Automatic renewal is not available.', 'platnosci-online-blue-media' ) . '</strong></p>';
+				echo '<p>' . esc_html__( 'The recurring mandate was never established for this subscription, so no automatic charge can be made. The customer has been told that each renewal needs paying manually.', 'platnosci-online-blue-media' ) . '</p>';
+
+				return;
+			}
+
+			if ( null !== $started ) {
+				echo '<p>' . esc_html__( 'Mandate activation was accepted and is still awaiting confirmation from Autopay.', 'platnosci-online-blue-media' ) . '</p>';
+
+				return;
+			}
+
+			echo '<p>' . esc_html__( 'No recurring payment mandate has ever been linked to this subscription.', 'platnosci-online-blue-media' ) . '</p>';
 
 			return;
 		}

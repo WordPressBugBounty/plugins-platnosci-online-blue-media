@@ -1,4 +1,10 @@
-<?php
+<?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.ShortPrefixPassed -- "bm" in package name is a pre-existing convention across this codebase.
+/**
+ * Plugin — main plugin class; boots the plugin, registers hooks, initializes the
+ * WooCommerce payment gateway and the Checkout Blocks integration.
+ *
+ * @package Ilabs\BM_Woocommerce
+ */
 
 namespace Ilabs\BM_Woocommerce;
 
@@ -18,6 +24,9 @@ use Ilabs\BM_Woocommerce\Domain\Service\Currency\Currency;
 use Ilabs\BM_Woocommerce\Gateway\Currency\Payment_Currency_Context;
 use Ilabs\BM_Woocommerce\Domain\Service\Custom_Styles\Css_Editor;
 use Ilabs\BM_Woocommerce\Domain\Service\Custom_Styles\Css_Frontend;
+use Ilabs\BM_Woocommerce\Domain\Service\Custom_Styles\Custom_Css_Disabled_Notice;
+use Ilabs\BM_Woocommerce\Domain\Service\Versioning\Migrations\Custom_Css_5_2_0_Migration;
+use Ilabs\BM_Woocommerce\Domain\Service\Versioning\Migrations\Migration_Runner;
 use Ilabs\BM_Woocommerce\Domain\Service\Ga4\Add_Product_To_Cart_Use_Case;
 use Ilabs\BM_Woocommerce\Domain\Service\Ga4\Click_On_Product_Use_Case;
 use Ilabs\BM_Woocommerce\Domain\Service\Ga4\Complete_Transation_Use_Case;
@@ -29,6 +38,7 @@ use Ilabs\BM_Woocommerce\Domain\Service\Settings\WC_Form_Fields_Integration;
 use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Admin\Renewal_Order_Diagnostics_Panel;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Admin\Subscription_Diagnostics_Metabox;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Activation_Watchdog_Job;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Attempt_State_Store;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Deactivation_Retry_Job;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Fs_Lifecycle_Bridge;
@@ -61,35 +71,74 @@ use Ilabs\BM_Woocommerce\Controller\Payment_Status_Controller;
 use WP_Post;
 use WP_REST_Request;
 
+/**
+ * Boots the plugin: registers hooks, wires the WooCommerce gateway and the
+ * Checkout Blocks payment method, and enqueues frontend/admin assets.
+ */
 class Plugin extends Abstract_Ilabs_Plugin {
 
 	/**
+	 * Active Autopay currency symbol for the current request.
+	 *
 	 * @var string
 	 */
 	private $blue_media_currency;
 
+	/**
+	 * Shared currency-manager singleton, lazily created by {@see get_currency_manager()}.
+	 *
+	 * @var Currency|null
+	 */
 	private static ?Currency $currency_manager = null;
 
+	/**
+	 * Shared admin "test connection" controller singleton, lazily created by
+	 * {@see get_connection_testing_controller()}.
+	 *
+	 * @var Connection_Testing_Controller|null
+	 */
 	private static ?Connection_Testing_Controller $connection_testing_controller = null;
 
+	/**
+	 * Shared Flexible Subscriptions lifecycle-bridge singleton, lazily created by
+	 * {@see get_fs_lifecycle_bridge()}.
+	 *
+	 * @var Fs_Lifecycle_Bridge|null
+	 */
 	private static ?Fs_Lifecycle_Bridge $fs_lifecycle_bridge = null;
 
 	/**
+	 * The registered Autopay WooCommerce gateway instance.
+	 *
 	 * @var Blue_Media_Gateway
 	 */
 	private static $blue_media_gateway;
 
 	/**
+	 * Shared admin log-download handler, lazily created by {@see get_file_downloader()}.
+	 *
 	 * @var Log_Downloader | null
 	 */
 	protected ?Log_Downloader $file_downloader = null;
 
-
 	/**
+	 * Whether the gateway was deactivated for the current frontend request
+	 * (the payment's currency not selected for Autopay) -- set by
+	 * {@see init_payment_gateway()}.
+	 *
 	 * @var bool
 	 */
 	private static bool $inactive_on_frontend = false;
 
+	/**
+	 * Resolve the plugin's WooCommerce logger, forcing it on when the global
+	 * debug-enabled transient or admin debug setting is active.
+	 *
+	 * @param string|null $log_id Override log entry id; defaults to the plugin slug.
+	 * @param bool        $force  Force logging on regardless of the debug setting.
+	 *
+	 * @return Woocommerce_Logger
+	 */
 	public function get_woocommerce_logger(
 		?string $log_id = null,
 		bool $force = false
@@ -124,14 +173,31 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		return $logger;
 	}
 
+	/**
+	 * Resolve the plugin's feature-flag configuration.
+	 *
+	 * @return Features_Config_Interface
+	 */
 	public function get_features_config(): Features_Config_Interface {
 		return ( new Features() );
 	}
 
 	/**
-	 * @throws Exception
+	 * Boots the plugin: registers unconditional recovery/diagnostics hooks that must
+	 * attach regardless of whether Autopay is currently offered at checkout, then --
+	 * unless the gateway is hidden for this request -- initializes the payment
+	 * gateway, remaining hooks, and frontend asset enqueueing.
+	 *
+	 * @throws Exception When a dependency required during plugin bootstrap fails to construct.
 	 */
 	protected function before_init() {
+		// Ahead of the Store API guard below, and ahead of everything else here,
+		// because a migration is about the store's stored state, not about what
+		// this particular request is for. It must not depend on the request
+		// being a non-REST one, on WooCommerce being loaded, or on the gateway
+		// being offered at all.
+		$this->init_version_migrations();
+
 		$request_uri = $this->get_request_uri();
 		if ( $request_uri && stripos( $request_uri,
 				'wp-json/wc/v3' ) !== false ) {
@@ -161,6 +227,7 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		$this->get_fs_lifecycle_bridge()->register();
 		( new Subscription_Cancellation_Listener() )->register();
 		( new Deactivation_Retry_Job() )->register();
+		( new Activation_Watchdog_Job() )->register();
 		( new Fs_Pause_Sync_Retry_Job() )->register();
 
 		// Admin-only diagnostics, unconditional for the same
@@ -184,7 +251,6 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		add_action( 'woocommerce_blocks_loaded',
 			[ $this, 'woocommerce_block_support' ] );
 
-
 		$this->init_payment_gateway();
 		$this->register_hooks();
 		$this->get_connection_testing_controller()->handle();
@@ -205,8 +271,12 @@ class Plugin extends Abstract_Ilabs_Plugin {
 				return $gateways;
 			}
 
-			$order_id = absint( get_query_var( 'order-pay' ) );
-			$order    = $order_id > 0 ? wc_get_order( $order_id ) : false;
+			// Authorized resolver, not a bare get_query_var( 'order-pay' ): `order-pay` is
+			// a PUBLIC WooCommerce query var, so the raw read accepts any id appended to
+			// any front-end URL. is_wc_endpoint_url() above only asks whether the var is
+			// set, not whether the visitor may pay for that order.
+			$order    = ( new Payment_Currency_Context() )->order_pay_order();
+			$order_id = $order instanceof WC_Order ? $order->get_id() : 0;
 
 			if ( ! $order instanceof WC_Order
 				|| ! class_exists( Renewal::class )
@@ -297,16 +367,25 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		// Frontend assets (including Google Pay) must be enqueued.
 		add_action( 'wp_enqueue_scripts',
 			[ $this, 'enqueue_frontend_scripts' ] );
-
 	}
 
+	/**
+	 * Register the plugin's aggregate hook set.
+	 *
+	 * @return void
+	 */
 	private function register_hooks() {
 		( new Hooks() )->init();
 	}
 
+	/**
+	 * On the frontend, inject the admin-configured custom checkout CSS once the
+	 * current request is confirmed to be the checkout page.
+	 *
+	 * @return void
+	 */
 	private function init_custom_css() {
 		if ( ! is_admin() ) {
-
 			add_action( 'wp', function () {
 				if ( function_exists( 'wc_get_page_id' ) ) {
 					$checkoutpage_id = wc_get_page_id( 'checkout' );
@@ -323,18 +402,22 @@ class Plugin extends Abstract_Ilabs_Plugin {
 					( new Css_Frontend() )->include();
 				}
 			} );
-
-
 		}
 	}
 
+	/**
+	 * Register the Checkout Blocks payment method and its Store API cart extension,
+	 * unless the gateway was deactivated for this frontend request.
+	 *
+	 * @return void
+	 */
 	public function woocommerce_block_support() {
 		$request_uri = $this->get_request_uri();
 		if ( '' === $request_uri ) {
 			return;
 		}
 		$current_url   = $request_uri;
-		$search_phrase = "order-received";
+		$search_phrase = 'order-received';
 		if ( strpos( $current_url, $search_phrase ) !== false ) {
 			return;
 		}
@@ -343,11 +426,9 @@ class Plugin extends Abstract_Ilabs_Plugin {
 			add_action(
 				'woocommerce_blocks_payment_method_type_registration',
 				function ( PaymentMethodRegistry $payment_method_registry ) {
-
 					if ( false === self::$inactive_on_frontend ) {
 						$payment_method_registry->register( new WC_Gateway_Autopay_Blocks_Support() );
 					}
-
 				}
 			);
 
@@ -360,8 +441,14 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 	}
 
+	/**
+	 * Whether Autopay must be hidden from checkout for the current request --
+	 * true when the admin-only restriction is enabled and the current visitor
+	 * lacks admin capabilities. Never hides it for admin-area or ITN requests.
+	 *
+	 * @return bool
+	 */
 	private function resolve_is_autopay_hidden(): bool {
-
 		if ( is_admin() || $this->is_itn_request() ) {
 			return false;
 		}
@@ -369,16 +456,16 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		$settings = get_option( 'woocommerce_bluemedia_settings' );
 
 		if ( is_array( $settings ) && isset( $settings['autopay_only_for_admins'] ) ) {
-			if ( $settings['autopay_only_for_admins'] === 'yes' ) {
+			if ( 'yes' === $settings['autopay_only_for_admins'] ) {
 				if ( ! function_exists( 'wp_get_current_user' ) ) {
-					@$this->require_wp_core_file( 'wp-includes/pluggable.php' );
+					$this->require_wp_core_file( 'wp-includes/pluggable.php' );
 					if ( ! function_exists( 'wp_get_current_user' ) ) {
 						return false;
 					}
 				}
 				$current_user = wp_get_current_user();
 
-				if ( user_can( $current_user, 'administrator' ) ) {
+				if ( user_can( $current_user, 'manage_options' ) ) {
 					blue_media()->get_woocommerce_logger()->log_debug(
 						'[resolve_is_autopay_hidden] true' );
 
@@ -392,12 +479,22 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		return false;
 	}
 
-
+	/**
+	 * Whether the current request is an Autopay ITN (Instant Transaction
+	 * Notification) webhook call.
+	 *
+	 * @return bool
+	 */
 	private function is_itn_request(): bool {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- ITN detection; read-only routing parameter; no state is changed.
 		return isset( $_GET['wc-api'] ) && 'wc_gateway_bluemedia' === sanitize_key( wp_unslash( $_GET['wc-api'] ) );
 	}
 
+	/**
+	 * Sanitized current request URI, or an empty string when unavailable.
+	 *
+	 * @return string
+	 */
 	private function get_request_uri(): string {
 		if ( isset( $_SERVER['REQUEST_URI'] ) ) {
 			return sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) );
@@ -407,18 +504,52 @@ class Plugin extends Abstract_Ilabs_Plugin {
 	}
 
 	/**
-	 * @throws Exception
+	 * Cache-busting version for a plugin asset file: its own modification time
+	 * when the file can be found on disk, falling back to the plugin version
+	 * otherwise. The plugin version alone (used everywhere else in this method)
+	 * never changes between releases of the SAME version, so browsers/CDNs kept
+	 * serving a stale `frontend.css`/`front.js` after every CSS/JS-only commit
+	 * during CHECKOUT-REWRITE -- Blocks never had this problem because its own
+	 * webpack-generated `*.asset.php` files already carry a content-derived
+	 * version (CR-7 live staging feedback: Blocks picked up changes, Classic did
+	 * not).
+	 *
+	 * @param string $relative_path Path under the plugin root, e.g. 'assets/css/frontend.css'.
+	 *
+	 * @return string
+	 */
+	private function get_asset_version( string $relative_path ): string {
+		$absolute_path = $this->get_plugin_dir() . $relative_path;
+		$modified_time = file_exists( $absolute_path ) ? filemtime( $absolute_path ) : false;
+
+		return false !== $modified_time ? (string) $modified_time : blue_media()->get_plugin_version();
+	}
+
+	/**
+	 * Enqueue frontend checkout assets: the plugin's own CSS/JS, Google Pay's SDK
+	 * and helper script when eligible, GA4 tracking, the campaign pixel, and the
+	 * card widget/Google Pay payment-provider scripts on the checkout page.
+	 *
+	 * @throws Exception When a dependency required to enqueue frontend assets fails to construct.
 	 */
 	public function enqueue_frontend_scripts() {
 		wp_enqueue_style( $this->get_plugin_prefix() . '_front_css',
 			$this->get_plugin_css_url() . '/frontend.css',
 			[],
-			blue_media()->get_plugin_version() );
+			$this->get_asset_version( 'assets/css/frontend.css' ) );
 
+		// 'wc-checkout' is a real dependency, not just defensive: front.js reads
+		// the checked payment_method radio's state on document-ready, which only
+		// reflects WC core's default-gateway selection once wc-checkout's own
+		// ready handler (init_payment_methods()) has run. Without this listed,
+		// WP has no reason to order the two scripts consistently relative to
+		// each other, which let that read race WC's own init on this page's
+		// previous script-order and left the channel list collapsed until the
+		// customer switched gateways and back.
 		wp_enqueue_script( $this->get_plugin_prefix() . '_front_js',
 			$this->get_plugin_js_url() . '/front.js',
-			[ 'jquery' ],
-			blue_media()->get_plugin_version(),
+			[ 'jquery', 'wc-checkout' ],
+			$this->get_asset_version( 'assets/js/front.js' ),
 			true );
 
 		$is_checkout_page       = function_exists( 'is_checkout' ) && is_checkout();
@@ -490,7 +621,6 @@ class Plugin extends Abstract_Ilabs_Plugin {
 				'1.1',
 				true );
 
-
 			wp_localize_script( $this->get_plugin_prefix() . '_front_js',
 				'blueMedia',
 				[
@@ -502,8 +632,7 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		if ( $this->get_autopay_option( 'campaign_tracking',
 				'no' ) === 'yes' ) {
 
-			$pixel_js_src = $this->get_product_feed()
-			                     ->get_pixel_js_src();
+			$pixel_js_src = $this->get_product_feed()->get_pixel_js_src();
 
 			if ( is_string( $pixel_js_src ) ) {
 				wp_enqueue_script(
@@ -544,10 +673,12 @@ class Plugin extends Abstract_Ilabs_Plugin {
 	}
 
 	/**
-	 * @throws Exception
+	 * Enqueue the plugin's admin assets (settings page scripts/styles, test
+	 * connection script) when on the Autopay settings tab.
+	 *
+	 * @throws Exception When a dependency required to enqueue admin assets fails to construct.
 	 */
 	public function enqueue_dashboard_scripts() {
-
 		$current_screen = get_current_screen();
 
 		if ( is_a( $current_screen,
@@ -616,6 +747,12 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 	}
 
+	/**
+	 * Start an output buffer on an ITN request, so a stray warning/notice emitted
+	 * before the plugin finishes handling it can't corrupt the XML response body.
+	 *
+	 * @return void
+	 */
 	private function start_output_buffer_on_itn_request() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- ITN detection; read-only routing parameter; no state is changed.
 		if ( isset( $_GET['wc-api'] ) && sanitize_key( wp_unslash( $_GET['wc-api'] ) ) === 'wc_gateway_bluemedia' && ! ob_get_level() ) {
@@ -624,16 +761,24 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 	}
 
-
+	/**
+	 * Abstract_Ilabs_Plugin's `plugins_loaded` hook point -- intentionally empty;
+	 * this plugin does its own initialization in {@see before_init()}/{@see init()}.
+	 *
+	 * @return void
+	 */
 	protected function plugins_loaded_hooks() {
-
 	}
 
 	/**
-	 * @throws Exception
+	 * Resolve the shop's Autopay currency, register the remaining `template_redirect`/
+	 * order-cancellation hooks, reposition the gateway in the payment-method list on
+	 * first activation, and load the custom checkout CSS. Disables the gateway
+	 * (returns early) when the shop currency is not supported by Autopay.
+	 *
+	 * @throws Exception When plugin initialization fails to construct a required dependency.
 	 */
 	public function init() {
-		//Session_Bridge::init();
 		$request_uri = $this->get_request_uri();
 		if ( $request_uri && stripos( $request_uri,
 				'wp-json/wc/v3' ) !== false ) {
@@ -658,9 +803,7 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
-		require_once ABSPATH
-		             . 'wp-admin/includes/class-wp-filesystem-direct.php';
-
+		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
 
 		add_action( 'template_redirect', [ $this, 'express_payment_gateway_init' ], 1 );
 		add_action( 'template_redirect', [ $this, 'return_redirect_handler' ] );
@@ -677,15 +820,47 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 
 		$this->init_custom_css();
-
 	}
 
+	/**
+	 * Register the one-time migrations a store goes through when it moves to a
+	 * newer plugin version, and the admin notices they can raise.
+	 *
+	 * Called from before_init(), which runs while the plugin file is being
+	 * loaded, so the `init` hook the runner attaches to is still ahead of us.
+	 * Calling it from init() instead -- which IS the `init` callback -- registers
+	 * a priority-1 callback on a hook already running at priority 10, and
+	 * WordPress never calls it.
+	 *
+	 * @return void
+	 */
+	private function init_version_migrations() {
+		( new Migration_Runner( [
+			new Custom_Css_5_2_0_Migration(),
+		] ) )->register();
+
+		( new Custom_Css_Disabled_Notice() )->register();
+	}
+
+	/**
+	 * Initialize the Autopay product feed.
+	 *
+	 * @return void
+	 */
 	private function init_product_feed() {
 		$product_feed = new Product_Feed();
 
 		$product_feed->init();
 	}
 
+	/**
+	 * Register the Autopay gateway with WooCommerce, unless this store cannot take an
+	 * Autopay payment in the currency THIS payment is in -- in which case the gateway is
+	 * left out of the list and {@see $inactive_on_frontend} is set for the current
+	 * frontend request.
+	 *
+	 * @return void
+	 */
 	private function init_payment_gateway() {
 		add_filter( 'woocommerce_payment_gateways',
 			function ( $gateways ) {
@@ -695,23 +870,22 @@ class Plugin extends Abstract_Ilabs_Plugin {
 				$currency_context = new Payment_Currency_Context();
 
 				if ( false === is_admin()
-				     && false === $currency_context->is_configured( $currency_context->resolve_code() ) ) {
-
+					&& false === $currency_context->is_configured( $currency_context->resolve_code() )
+				) {
 					self::$inactive_on_frontend = true;
 
 					return $gateways;
 				}
 
-				$gateways[]
-					             = 'Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway';
+				$gateways[]      = 'Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway';
 				$order_key_found = '';
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing parameter used only for debug logging; no state is changed.
 				if ( isset( $_GET['key'] ) ) {
 					// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing parameter used only for debug logging; no state is changed.
-					$keyValue = sanitize_text_field( wp_unslash( $_GET['key'] ) );
-					if ( strpos( $keyValue, 'wc_order_' ) === 0 ) {
+					$key_value = sanitize_text_field( wp_unslash( $_GET['key'] ) );
+					if ( strpos( $key_value, 'wc_order_' ) === 0 ) {
 						$order_key_found = sprintf( '[%s found in GET]',
-							$keyValue,
+							$key_value,
 						);
 					}
 				}
@@ -973,6 +1147,14 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		return $is_valid;
 	}
 
+
+	/**
+	 * Handle the Autopay "return to shop" redirect: resolve the order from the
+	 * `key`/`OrderID` query params, mark it as returned-from-payment, and
+	 * redirect to its order-received URL.
+	 *
+	 * @return void
+	 */
 	public function return_redirect_handler() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Routing parameter only; the order is authorised by request_may_access_order() below before any read of its key or any write.
 		if ( isset( $_GET['bm_gateway_return'] ) ) {
@@ -1025,7 +1207,6 @@ class Plugin extends Abstract_Ilabs_Plugin {
 						$order->get_id()
 					) );
 
-
 				$order->add_meta_data( 'autopay_returned_from_payment', '1' );
 				$order->save_meta_data();
 				$finish_url = $order->get_meta( 'autopay_order_received_url' );
@@ -1067,7 +1248,7 @@ class Plugin extends Abstract_Ilabs_Plugin {
 	public function blik0_timeout_handler() {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- WooCommerce order key ($_GET['key']) acts as an unguessable per-order token; this URL is generated by the plugin itself during BLIK-0 flow and Autopay redirects back to it. WP nonce cannot be added to Autopay redirect URLs.
 		if ( isset( $_GET['key'] ) && isset( $_GET['blik0_timeout'] )
-		     && '1' === sanitize_key( wp_unslash( $_GET['blik0_timeout'] ) ) ) {
+			&& '1' === sanitize_key( wp_unslash( $_GET['blik0_timeout'] ) ) ) {
 			$order_id = wc_get_order_id_by_order_key( sanitize_text_field( wp_unslash( $_GET['key'] ) ) );
 			// phpcs:enable WordPress.Security.NonceVerification.Recommended
 			$order = wc_get_order( $order_id );
@@ -1178,19 +1359,35 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 	}
 
+	/**
+	 * `woocommerce_cancel_unpaid_order` filter: never auto-cancel an unpaid
+	 * Autopay order (its own timeout/ITN flow owns that decision), pass through
+	 * WooCommerce's own default for every other payment method.
+	 *
+	 * @param bool     $cancel_order WooCommerce's own default cancel decision.
+	 * @param WC_Order $order        The unpaid order being considered for cancellation.
+	 *
+	 * @return bool
+	 */
 	public function bm_woocommerce_cancel_unpaid_order_filter(
-		$string,
+		$cancel_order,
 		$order
 	) {
 		if ( 'bluemedia' === $order->get_payment_method() ) {
 			return false;
 		}
 
-		return $string;
+		return $cancel_order;
 	}
 
 	/**
-	 * @throws Exception
+	 * Store a value in the WooCommerce session, under a key namespaced to this
+	 * plugin's slug.
+	 *
+	 * @param string $key   Cache key, namespaced internally to this plugin's slug.
+	 * @param mixed  $value Value to store.
+	 *
+	 * @throws Exception When the WooCommerce session cannot be initialized.
 	 */
 	public function update_payment_cache( string $key, $value ) {
 		$session = WC()->session;
@@ -1202,7 +1399,11 @@ class Plugin extends Abstract_Ilabs_Plugin {
 	}
 
 	/**
-	 * @throws Exception
+	 * Read a value previously stored by {@see update_payment_cache()}.
+	 *
+	 * @param string $key Cache key, namespaced internally to this plugin's slug.
+	 *
+	 * @throws Exception When the WooCommerce session cannot be initialized.
 	 */
 	public function get_from_payment_cache( string $key ) {
 		$session = WC()->session;
@@ -1214,6 +1415,12 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		return $session->get( $this->get_from_config( 'slug' ) . '_' . $key );
 	}
 
+	/**
+	 * Resolve the active Autopay currency code: the admin's selected currency tab
+	 * in wp-admin, or the shop's current currency on the frontend.
+	 *
+	 * @return string|null
+	 */
 	public function resolve_blue_media_currency_symbol(): ?string {
 		if ( is_admin() ) {
 			$currency_tabs = new Currency_Tabs();
@@ -1229,33 +1436,47 @@ class Plugin extends Abstract_Ilabs_Plugin {
 	}
 
 	/**
+	 * Currency code resolved for the current request by {@see resolve_blue_media_currency_symbol()}.
+	 *
 	 * @return string
 	 */
 	public function get_blue_media_currency(): string {
 		return $this->blue_media_currency;
 	}
 
+	/**
+	 * WooCommerce plugin-activation hook: flag the gateway to reposition itself
+	 * in the payment-method list on next {@see init()}, and install this
+	 * plugin's database schema.
+	 *
+	 * @return void
+	 */
 	public function plugin_activate_actions() {
 		update_option( 'bluemedia_activated', '1' );
 
 		$this->get_order_remote_status_manager()->install_db_schema();
 	}
 
-
+	/**
+	 * Move the Autopay gateway to the front of WooCommerce's saved payment-method
+	 * order on plugin activation, just after the WooCommerce Payments promotion
+	 * slot when present, then renumber the remaining entries to close the gap.
+	 *
+	 * @return void
+	 */
 	private function reposition_on_activate() {
 		$id    = 'bluemedia';
 		$array = (array) get_option( 'woocommerce_gateway_order' );
 
 		if ( array_key_exists( 'pre_install_woocommerce_payments_promotion',
-				$array ) && $array['pre_install_woocommerce_payments_promotion'] === 0 ) {
+				$array ) && 0 === $array['pre_install_woocommerce_payments_promotion'] ) {
 			$starts_at = 1;
 		} else {
 			$starts_at = 0;
 		}
 
-
 		if ( array_key_exists( $id, $array ) ) {
-			if ( $array[ $id ] !== 0 ) {
+			if ( 0 !== $array[ $id ] ) {
 				unset( $array[ $id ] );
 			} else {
 				return;
@@ -1263,25 +1484,34 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 
 		foreach ( $array as $key => &$value ) {
-			if ( $key !== 'pre_install_woocommerce_payments_promotion' ) {
-				$value += 1;
+			if ( 'pre_install_woocommerce_payments_promotion' !== $key ) {
+				++$value;
 			}
 		}
 
-		$array[ $id ] = $starts_at;
-		$flippedArray = array_flip( $array );
-		ksort( $flippedArray );
+		$array[ $id ]  = $starts_at;
+		$flipped_array = array_flip( $array );
+		ksort( $flipped_array );
 
-		$normalizedArray = [];
-		$counter         = 0;
-		foreach ( $flippedArray as $value ) {
-			$normalizedArray[ $counter ++ ] = $value;
+		$normalized_array = [];
+		$counter          = 0;
+		foreach ( $flipped_array as $value ) {
+			$normalized_array[ $counter++ ] = $value;
 		}
-		$array = array_flip( $normalizedArray );
+		$array = array_flip( $normalized_array );
 
 		update_option( 'woocommerce_gateway_order', $array );
 	}
 
+	/**
+	 * Register the Autopay gateway instance constructed by WooCommerce, so other
+	 * code can reach it via {@see get_blue_media_gateway()} instead of
+	 * re-instantiating it.
+	 *
+	 * @param Blue_Media_Gateway $blue_media_gateway The constructed gateway instance.
+	 *
+	 * @return void
+	 */
 	public function set_bluemedia_gateway(
 		Blue_Media_Gateway $blue_media_gateway
 	) {
@@ -1289,12 +1519,21 @@ class Plugin extends Abstract_Ilabs_Plugin {
 	}
 
 	/**
+	 * The registered Autopay gateway instance, or null before WooCommerce has
+	 * constructed it.
+	 *
 	 * @return Blue_Media_Gateway | null
 	 */
 	public function get_blue_media_gateway(): ?Blue_Media_Gateway {
 		return self::$blue_media_gateway;
 	}
 
+	/**
+	 * Surface an admin alert when the installed WooCommerce version predates
+	 * Checkout Blocks support.
+	 *
+	 * @return void
+	 */
 	private function check_woocommerce_version() {
 		if ( defined( 'WC_VERSION' ) ) {
 			if ( version_compare( WC_VERSION, '8.1.0', '<' ) ) {
@@ -1308,11 +1547,22 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 	}
 
+	/**
+	 * Initialize third-party integrations (CartFlows/Funnel Builder, Flexible
+	 * Subscriptions).
+	 *
+	 * @return void
+	 */
 	private function configure_third_party_integrations(): void {
 		( new Funnel_Builder_Integration() )->init();
 		( new Flexible_Subscriptions_Integration() )->init();
 	}
 
+	/**
+	 * Shared `Currency` singleton.
+	 *
+	 * @return Currency
+	 */
 	public function get_currency_manager(): Currency {
 		if ( ! self::$currency_manager ) {
 			self::$currency_manager = new Currency();
@@ -1336,8 +1586,12 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		return self::$fs_lifecycle_bridge;
 	}
 
-	public function get_connection_testing_controller(
-	): Connection_Testing_Controller {
+	/**
+	 * Shared admin "test connection" controller singleton.
+	 *
+	 * @return Connection_Testing_Controller
+	 */
+	public function get_connection_testing_controller(): Connection_Testing_Controller {
 		if ( ! self::$connection_testing_controller ) {
 			self::$connection_testing_controller = new Connection_Testing_Controller();
 		}
@@ -1345,20 +1599,38 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		return self::$connection_testing_controller;
 	}
 
-	public function get_autopay_option( string $key, $default = null ) {
+	/**
+	 * Read an Autopay setting: through the live gateway instance when it's
+	 * already constructed, falling back to the raw stored option otherwise.
+	 *
+	 * @param string $key            Setting key.
+	 * @param mixed  $default_value  Value to return when the setting is unset.
+	 *
+	 * @return mixed
+	 */
+	public function get_autopay_option( string $key, $default_value = null ) {
 		if ( $this->get_blue_media_gateway() ) {
 			return $this->get_blue_media_gateway()
-			            ->get_option( $key, $default );
+			            ->get_option( $key, $default_value );
 		} else {
 			$settings = get_option( 'woocommerce_bluemedia_settings' );
 			if ( is_array( $settings ) && ! empty( $settings[ $key ] ) ) {
 				return $settings[ $key ];
 			}
 
-			return $default;
+			return $default_value;
 		}
 	}
 
+	/**
+	 * Write an Autopay setting: through the live gateway instance when it's
+	 * already constructed, falling back to the raw stored option otherwise.
+	 *
+	 * @param string $key   Setting key.
+	 * @param mixed  $value Value to store.
+	 *
+	 * @return void
+	 */
 	public function update_autopay_option( string $key, $value ): void {
 		blue_media()->get_woocommerce_logger()->log_debug(
 			sprintf( '[Plugin] [update_autopay_option] [%s]',
@@ -1368,8 +1640,7 @@ class Plugin extends Abstract_Ilabs_Plugin {
 				] ),
 			) );
 		if ( $this->get_blue_media_gateway() ) {
-			$this->get_blue_media_gateway()
-			     ->update_option( $key, $value );
+			$this->get_blue_media_gateway()->update_option( $key, $value );
 		} else {
 			$settings = get_option( 'woocommerce_bluemedia_settings' );
 			if ( is_array( $settings ) ) {
@@ -1379,15 +1650,30 @@ class Plugin extends Abstract_Ilabs_Plugin {
 		}
 	}
 
-	public function get_order_remote_status_manager(
-	): Order_Remote_Status_Manager {
+	/**
+	 * New `Order_Remote_Status_Manager` instance (stateless; safe to construct
+	 * on every call).
+	 *
+	 * @return Order_Remote_Status_Manager
+	 */
+	public function get_order_remote_status_manager(): Order_Remote_Status_Manager {
 		return new Order_Remote_Status_Manager();
 	}
 
+	/**
+	 * New `Product_Feed` instance (stateless; safe to construct on every call).
+	 *
+	 * @return Product_Feed
+	 */
 	public function get_product_feed(): Product_Feed {
 		return new Product_Feed();
 	}
 
+	/**
+	 * Shared admin log-download handler singleton.
+	 *
+	 * @return Log_Downloader
+	 */
 	public function get_file_downloader(): Log_Downloader {
 		if ( ! $this->file_downloader ) {
 			$file_downloader       = new Log_Downloader();

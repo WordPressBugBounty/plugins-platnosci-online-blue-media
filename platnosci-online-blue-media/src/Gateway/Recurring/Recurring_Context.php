@@ -1,12 +1,11 @@
 <?php
 /**
- * Classifies an order/cart context for card-recurring (etap 1).
+ * Classifies an order/cart context for card and BLIK recurring.
  *
- * Scope of this class is intentionally limited to recognising whether an order
- * is a fresh checkout eligible for the recurring card channel, an unsupported subscription
- * cart that must be blocked, or a Flexible Subscriptions renewal order. It does NOT decide
- * whether a renewal order currently has a chargeable instrument (ClientHash) — that requires
- * Recurring_Subscription_Store, introduced in a later task, and is out of scope here.
+ * Recognises whether an order is a fresh checkout eligible for a registry-known
+ * recurring channel (see {@see Recurring_Channel_Registry}), an unsupported
+ * subscription cart, or a Flexible Subscriptions renewal order. Does NOT decide
+ * whether a renewal order has a chargeable instrument — see Recurring_Subscription_Store.
  *
  * @package bm-woocommerce
  */
@@ -15,8 +14,8 @@ namespace Ilabs\BM_Woocommerce\Gateway\Recurring;
 
 defined( 'ABSPATH' ) || exit;
 
-use Ilabs\BM_Woocommerce\Gateway\Autopay_Payment_Protocol;
 use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
+use Ilabs\BM_Woocommerce\Gateway\Currency\Payment_Currency_Context;
 use WC_Cart;
 use WC_Order;
 use WC_Product;
@@ -38,22 +37,18 @@ class Recurring_Context {
 	/**
 	 * A fresh checkout order for exactly one Flexible Subscriptions billing plan —
 	 * one subscription, optionally alongside any number of ordinary one-off products
-	 * and/or the subscription's own sign-up fee (mixed cart; the sign-up fee is
-	 * never a separate cart item to begin with — see analyze_products()) — with
-	 * the recurring card channel actually configured for its currency and the feature
-	 * switch enabled, and either a non-zero total or a zero total (trial with no
-	 * sign-up fee) whose subscription has a confirmed future non-zero renewal in PLN
-	 * — see decide(). The only state in which channel 1503 may be offered/accepted.
+	 * and/or the subscription's own sign-up fee (mixed cart, see AP-158-8; the sign-up
+	 * fee is never a separate cart item to begin with — see analyze_products()) — with
+	 * at least one registry-known recurring channel, merchant-enabled and available
+	 * for the order's currency; a zero-total first payment also needs a confirmed
+	 * future non-zero renewal and a channel whose currency restriction allows it — see decide().
 	 */
 	public const SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT = 'supported_subscription_first_payment';
 
 	/**
-	 * Order contains a subscription but one or more preconditions are not met (feature
-	 * disabled, more than one DISTINCT subscription billing plan, a zero-amount total
-	 * with no confirmed future non-zero renewal or in a currency other than PLN, or
-	 * channel 1503 not configured for the order's currency). A mixed cart (subscription
-	 * plus one-off products) is, on its own, NOT a reason for this state — see decide().
-	 * Checkout for this order must be blocked outright — never silently ORDINARY.
+	 * A subscription order failing a precondition: no recurring channel enabled, more
+	 * than one billing plan, an unsupported zero-amount total, or no channel available
+	 * for the order's currency. Checkout must be blocked outright, never ORDINARY.
 	 */
 	public const UNSUPPORTED_SUBSCRIPTION_CART = 'unsupported_subscription_cart';
 
@@ -65,8 +60,6 @@ class Recurring_Context {
 	 * state today.
 	 */
 	public const RENEWAL_ORDER = 'renewal_order';
-
-	private const FEATURE_SWITCH_OPTION = 'bm_recurring_card_enabled';
 
 	/**
 	 * The gateway instance, used to read the current Gateway List.
@@ -86,23 +79,64 @@ class Recurring_Context {
 	}
 
 	/**
-	 * Whether Flexible Subscriptions is active AND the merchant has explicitly enabled
-	 * the recurring card feature. Gates only NEW activations (cart classification and
-	 * `supports('subscriptions')`) — never gates handling of already-activated
-	 * subscriptions (renewals, RPAN/RPDN, cancellation), because Flexible Subscriptions
-	 * evaluates `supports('subscriptions')` only once, at subscription creation time.
+	 * Whether Flexible Subscriptions is active and at least one registered recurring
+	 * channel (card and/or BLIK) is merchant-enabled. Gates only new activations —
+	 * never already-active subscriptions, since FS checks `supports('subscriptions')` once.
 	 */
 	public function is_recurring_feature_enabled(): bool {
 		if ( ! $this->is_flexible_subscriptions_active() ) {
 			return false;
 		}
 
-		// Read via the gateway's own WC_Settings_API storage (single serialized
-		// `woocommerce_bluemedia_settings` option), matching every other setting in
-		// this plugin (e.g. is_whitelabel_mode_enabled() uses $this->get_option()) —
-		// NOT a bare get_option(), which would read a different, unrelated storage
-		// location and never see what the settings field actually saves.
-		return 'yes' === $this->gateway->get_option( self::FEATURE_SWITCH_OPTION, 'no' );
+		foreach ( Recurring_Channel_Registry::all() as $gateway_id ) {
+			// Read via the gateway's own WC_Settings_API storage (single serialized
+			// `woocommerce_bluemedia_settings` option), matching every other setting in
+			// this plugin (e.g. is_whitelabel_mode_enabled() uses $this->get_option()) —
+			// NOT a bare get_option(), which would read a different, unrelated storage
+			// location and never see what the settings field actually saves.
+			if ( 'yes' === $this->gateway->get_option( Recurring_Channel_Registry::get_option_key( $gateway_id ), 'no' ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * GatewayIDs from {@see Recurring_Channel_Registry} that are merchant-enabled and
+	 * present on the Gateway List for the given currency — shared by decide() and by
+	 * callers needing the actual channel set (process_payment(), Gateway_List_Recurring_Filter).
+	 *
+	 * @param string $currency                     ISO-4217 currency code.
+	 * @param bool   $is_zero_amount_first_payment When true, also excludes a channel whose
+	 *                                              zero-amount activation is currency-restricted.
+	 *
+	 * @return array<int, int> GatewayIDs, in registry order.
+	 */
+	public function get_enabled_and_available_channels_for_currency( string $currency, bool $is_zero_amount_first_payment = false ): array {
+		$channels = [];
+
+		foreach ( Recurring_Channel_Registry::all() as $gateway_id ) {
+			if ( 'yes' !== $this->gateway->get_option( Recurring_Channel_Registry::get_option_key( $gateway_id ), 'no' ) ) {
+				continue;
+			}
+
+			if ( ! $this->is_channel_available_for_currency( $gateway_id, $currency ) ) {
+				continue;
+			}
+
+			if ( $is_zero_amount_first_payment ) {
+				$restriction = Recurring_Channel_Registry::get_zero_amount_currency_restriction( $gateway_id );
+
+				if ( null !== $restriction && $restriction !== $currency ) {
+					continue;
+				}
+			}
+
+			$channels[] = $gateway_id;
+		}
+
+		return $channels;
 	}
 
 	/**
@@ -171,7 +205,8 @@ class Recurring_Context {
 	 * order-pay.
 	 *
 	 * A missing cart (no session/front-end context) returns ORDINARY — the safe default
-	 * that hides channel 1503 (see Gateway_List_Recurring_Filter) rather than ever
+	 * that hides every registry-known recurring channel (see
+	 * Gateway_List_Recurring_Filter, Recurring_Channel_Registry) rather than ever
 	 * synthesising its availability without real cart data.
 	 *
 	 * @return string One of the class constants above (never RENEWAL_ORDER).
@@ -211,15 +246,24 @@ class Recurring_Context {
 	 * @return string One of the class constants above.
 	 */
 	public function classify_current_request(): string {
-		$order_pay_id = absint( get_query_var( 'order-pay' ) );
+		// Payment_Currency_Context::order_pay_order() rather than a bare
+		// get_query_var( 'order-pay' ): `order-pay` is a PUBLIC WooCommerce query var, so
+		// the raw read accepts `?order-pay=<any id>` on any front-end URL and would
+		// classify this request against a stranger's order. That resolver is the one
+		// place that checks the order key before answering.
+		//
+		// Behaviour note: an unresolvable `order-pay` id used to return ORDINARY here,
+		// where it now falls through to classify_cart() like any non-order-pay request.
+		// That branch is only reachable for bogus or unauthorized input -- WooCommerce
+		// never renders the order-pay page for an order it cannot load -- and the cart is
+		// the honest source for a request that turned out not to be paying for an order.
+		$order = ( new Payment_Currency_Context() )->order_pay_order();
 
-		if ( $order_pay_id <= 0 ) {
+		if ( ! $order instanceof WC_Order ) {
 			return $this->classify_cart();
 		}
 
-		$order = wc_get_order( $order_pay_id );
-
-		return $order instanceof WC_Order ? $this->classify( $order ) : self::ORDINARY;
+		return $this->classify( $order );
 	}
 
 	/**
@@ -296,21 +340,18 @@ class Recurring_Context {
 		// Renewal_Payment_Handler/Manual_Renewal_Payment_Handler, which both derive the
 		// renewal charge fresh from the renewal order's own total.
 
-		if ( $total <= 0.0 ) {
-			// A zero-amount first payment (e.g. a trial with no sign-up fee) is
-			// supported only for PLN and only when the subscription has a confirmed
-			// future non-zero renewal -- a genuinely free subscription or a one-time
-			// plan stays out of scope.
-			if ( Autopay_Payment_Protocol::INIT_WITH_REFUND_SUPPORTED_CURRENCY !== $currency
-				|| ! $this->has_future_chargeable_renewal( $composition['plan_products'] )
-			) {
-				return self::UNSUPPORTED_SUBSCRIPTION_CART;
-			}
+		$is_zero_amount_first_payment = $total <= 0.0;
+
+		if ( $is_zero_amount_first_payment && ! $this->has_future_chargeable_renewal( $composition['plan_products'] ) ) {
+			// A zero-amount first payment (e.g. a trial with no sign-up fee) needs a
+			// confirmed future non-zero renewal -- a genuinely free subscription or a
+			// one-time plan stays out of scope. Currency restriction enforced below.
+			return self::UNSUPPORTED_SUBSCRIPTION_CART;
 		}
 
-		if ( ! $this->is_channel_available_for_currency( Blue_Media_Gateway::CARD_RECURRING_CHANNEL, $currency ) ) {
-			// Channel 1503 not returned by Gateway List for this currency/ServiceID —
-			// never synthesise availability that Autopay did not actually offer.
+		if ( empty( $this->get_enabled_and_available_channels_for_currency( $currency, $is_zero_amount_first_payment ) ) ) {
+			// No recurring channel is both merchant-enabled and available for this
+			// currency -- never synthesise availability Autopay did not actually offer.
 			return self::UNSUPPORTED_SUBSCRIPTION_CART;
 		}
 
@@ -527,6 +568,6 @@ class Recurring_Context {
 	 * @return string
 	 */
 	public static function get_unsupported_subscription_cart_message(): string {
-		return __( 'Autopay is not available for this specific order with the current store configuration (e.g. more than one subscription, a zero-amount first payment, or the recurring card channel not being configured for this currency). Please choose a different payment method, or contact the store.', 'platnosci-online-blue-media' );
+		return __( 'Autopay is not available for this specific order with the current store configuration (e.g. more than one subscription, a subscription with no chargeable future renewal, or no recurring payment channel configured for this currency). Please choose a different payment method, or contact the store.', 'platnosci-online-blue-media' );
 	}
 }

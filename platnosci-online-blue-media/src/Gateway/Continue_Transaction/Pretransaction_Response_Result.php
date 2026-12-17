@@ -111,6 +111,22 @@ final class Pretransaction_Response_Result {
 	private $response_order_id;
 
 	/**
+	 * Response `remoteID`, when present ("Wynik Przedtransakcji" shape only).
+	 *
+	 * @var string|null
+	 */
+	private $remote_id;
+
+	/**
+	 * Response `paymentStatus`, when present ("Wynik Przedtransakcji" shape
+	 * only) -- optional and not documented as guaranteed for every channel;
+	 * callers must not treat its absence as an error.
+	 *
+	 * @var string|null
+	 */
+	private $payment_status;
+
+	/**
 	 * Build the immutable result.
 	 *
 	 * @param string      $outcome           One of the class constants above.
@@ -119,6 +135,8 @@ final class Pretransaction_Response_Result {
 	 * @param string|null $confirmation      Response `confirmation`, if present.
 	 * @param string|null $reason            Response `reason`, if present.
 	 * @param string|null $response_order_id Response `orderID`, if present.
+	 * @param string|null $remote_id         Response `remoteID`, if present.
+	 * @param string|null $payment_status    Response `paymentStatus`, if present.
 	 */
 	public function __construct(
 		string $outcome,
@@ -126,7 +144,9 @@ final class Pretransaction_Response_Result {
 		?string $status = null,
 		?string $confirmation = null,
 		?string $reason = null,
-		?string $response_order_id = null
+		?string $response_order_id = null,
+		?string $remote_id = null,
+		?string $payment_status = null
 	) {
 		$this->outcome           = $outcome;
 		$this->redirect_url      = $redirect_url;
@@ -134,6 +154,8 @@ final class Pretransaction_Response_Result {
 		$this->confirmation      = $confirmation;
 		$this->reason            = $reason;
 		$this->response_order_id = $response_order_id;
+		$this->remote_id         = $remote_id;
+		$this->payment_status    = $payment_status;
 	}
 
 	/**
@@ -197,5 +219,23 @@ final class Pretransaction_Response_Result {
 	 */
 	public function get_response_order_id(): ?string {
 		return $this->response_order_id;
+	}
+
+	/**
+	 * Response `remoteID` field, or null when absent.
+	 *
+	 * @return string|null
+	 */
+	public function get_remote_id(): ?string {
+		return $this->remote_id;
+	}
+
+	/**
+	 * Response `paymentStatus` field, or null when absent.
+	 *
+	 * @return string|null
+	 */
+	public function get_payment_status(): ?string {
+		return $this->payment_status;
 	}
 }

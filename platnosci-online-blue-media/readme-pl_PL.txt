@@ -3,8 +3,8 @@ Contributors: inspirelabs
 Tags: woocommerce, bluemedia, autopay
 Requires at least: 6.0
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 5.1.2
+Tested up to: 7.2
+Stable tag: 5.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,15 @@ Wartości Identyfikatora serwisu oraz Klucza konfiguracyjnego są różne dla ś
 
 
 == Changelog ==
+
+### 5.2.0 (17.12.2026) ###
+* Dodano: obsługę płatności cyklicznych BLIK (BLIK Recurring) dla wtyczki Flexible Subscriptions.
+* Dodano: mechanizm weryfikacji aktywacji płatności cyklicznych BLIK oraz powiadomienia o nieudanej aktywacji.
+* Usprawniono: diagnostykę odnowień subskrypcji w panelu administracyjnym.
+* Usprawniono: wygląd, spójność i dostępność (WCAG 2.1 A/AA) listy metod płatności w klasycznym i blokowym formularzu zamówienia.
+* Poprawiono: obsługę płatności Google Pay w blokowym formularzu zamówienia.
+* Poprawiono: weryfikację i wyświetlanie statusów płatności BLIK.
+* Zmieniono: własny CSS zapisany we wtyczce zostaje jednorazowo wyłączony podczas aktualizacji do tej wersji, ponieważ formularz zamówienia, dla którego go napisano, został przebudowany. Sam kod CSS zostaje zachowany — można go sprawdzić na nowym formularzu i włączyć ponownie. Sklepy bez własnego CSS-a nie są objęte zmianą.
 
 ### 5.1.2 (30.11.2026) ###
 * Bezpieczeństwo: usprawniono obsługę zamówień, przetwarzanie powiadomień o płatnościach oraz obsługę danych po stronie panelu administracyjnego. Zalecana niezwłoczna aktualizacja.

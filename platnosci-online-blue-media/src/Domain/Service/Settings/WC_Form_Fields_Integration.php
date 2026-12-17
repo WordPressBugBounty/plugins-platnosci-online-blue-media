@@ -231,6 +231,30 @@ class WC_Form_Fields_Integration {
 					],
 			],
 
+			'bm_recurring_blik_enabled'        => [
+				'title'         => __( 'Recurring BLIK payments for subscriptions',
+					'platnosci-online-blue-media' ),
+				'label'         => __( 'Offer automatic BLIK payments for new subscription purchases',
+					'platnosci-online-blue-media' ),
+				'type'          => 'autopay_template',
+				'default'       => 'no',
+				'options'       => [
+					'yes' => __( 'Yes', 'platnosci-online-blue-media' ),
+					'no'  => __( 'No', 'platnosci-online-blue-media' ),
+				],
+				'template'      => 'settings_field_extended_radio',
+				'description'   => __( 'Controls only whether automatic BLIK payments are offered for NEW subscription purchases. Already-active subscriptions keep renewing, being checked, and can be deactivated regardless of this setting.',
+					'platnosci-online-blue-media' ),
+				'desc_tip'      => true,
+				'bmtab'         => 'authentication',
+				'template_args' =>
+					[
+						'status'      => $is_flexible_subscriptions_active ? false : __( 'Inactive: the Flexible Subscriptions plugin is not active. This setting has no effect until it is installed and active.',
+							'platnosci-online-blue-media' ),
+						'status_type' => 'info',
+					],
+			],
+
 			'currency_tabs'                    => [
 				'title'         => '',
 				'description'   => '',

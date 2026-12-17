@@ -122,8 +122,12 @@ jQuery(document).ready(function () {
 
   bluemedia_whitelabel_el.change(updateDescription);
 
-  jQuery('.autopay-settings-section.section-payment_settings .bm-group-przelew-internetowy > .bm-payment-channel__wrapper').on('click', function () {
-    jQuery('.autopay-settings-section.section-payment_settings .bm-group-przelew-internetowy > .bm-payment-channel__wrapper').toggleClass('show');
+  // Targets the generic, slug-independent .bm-group-expandable modifier (added by
+  // Payment_Channel_Renderer.php whenever $group->isToggled() is true) instead of a
+  // hardcoded group slug -- the API-provided slug is not guaranteed to be
+  // "przelew-internetowy" on every store (see AP-180-0).
+  jQuery('.autopay-settings-section.section-payment_settings .bm-group-expandable > .bm-payment-channel__wrapper').on('click', function () {
+    jQuery('.autopay-settings-section.section-payment_settings .bm-group-expandable > .bm-payment-channel__wrapper').toggleClass('show');
   });
 
 

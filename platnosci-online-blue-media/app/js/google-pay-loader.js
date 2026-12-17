@@ -10,7 +10,7 @@
  *
  * Both checkouts use this one module: the classic template (templates/google_pay.php,
  * rendered only when the channel is offered) and the Checkout Block
- * (PaymentChannelItem.tsx, which calls load() in the branch that keeps the channel).
+ * (ChannelItem.tsx, which calls load() in the branch that keeps the channel).
  *
  * Written in ES5 so gulp-uglify can process it without a transpile step.
  */

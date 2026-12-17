@@ -1,10 +1,20 @@
 <?php
+/**
+ * Google Pay checkout template -- classic checkout "without_redirect" flow.
+ *
+ * @package Ilabs\BM_Woocommerce
+ */
 
 defined( 'ABSPATH' ) || exit;
 /**
- * @var array $response_data
+ * Template variables injected by Payment_Channel_Renderer/Config via locate_template().
+ *
+ * @var array  $response_data
  * @var string $environment
- * @var string $shopBaseCountryCode
+ * @var string $shopBaseCountryCode Shared key name with the Blocks JS payload
+ *             (WC_Gateway_Autopay_Blocks_Support.php) -- not snake_case, see
+ *
+ *             phpcs:ignore below where it's used.
  */
 
 ?>
@@ -13,12 +23,12 @@ defined( 'ABSPATH' ) || exit;
 <input
 	name="atp_gpay_amount"
 	type="hidden"
-	value="<?php echo esc_attr( $response_data['cart_total'] ?? '' ); ?>"
+	value="<?php echo esc_attr( $response_data['cart_total'] ?? '' ); // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen,Squiz.PHP.EmbeddedPhp.ContentBeforeEnd -- kept single-line; an auto-formatted multi-line version would put whitespace/newlines inside the HTML attribute value. ?>"
 />
 <input
 	name="atp_gpay_currency"
 	type="hidden"
-	value="<?php echo esc_attr( $response_data['currency'] ?? '' ); ?>"
+	value="<?php echo esc_attr( $response_data['currency'] ?? '' ); // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen,Squiz.PHP.EmbeddedPhp.ContentBeforeEnd -- kept single-line; an auto-formatted multi-line version would put whitespace/newlines inside the HTML attribute value. ?>"
 /><input
 	id="atp_gpay_payment_token"
 	name="atp_gpay_payment_token"
@@ -34,47 +44,18 @@ defined( 'ABSPATH' ) || exit;
 		?>
 	</p>
 	<div id="js-pay-button-wrapper"></div>
-	<p id="atp-gpay-terms-error" class="atp-gpay-terms-error"
-		style="display: none;">
-
-		<?php
-		echo esc_html__( 'Please read and accept the',
-			'platnosci-online-blue-media' );
-		?>
-		<span class="atp-gpay-terms-error__strong">
-        <?php
-			echo esc_html__( 'Terms & Conditions',
-				'platnosci-online-blue-media' );
-			?>
-		</span>
-	</p>
+	<?php
+	/**
+	 * Empty on page load, deliberately: an aria-live="assertive"/role="alert"
+	 * region must already be visible/present for Safari+VoiceOver to reliably
+	 * announce a later change -- toggling display:none<->block without a text
+	 * change (the previous approach) does not. The actual message is inserted/
+	 * cleared by enforceTermsBeforeGpay() below, a real DOM mutation rather
+	 * than a style change.
+	 */
+	?>
+	<p id="atp-gpay-terms-error" class="atp-gpay-terms-error" role="alert" aria-live="assertive"></p>
 </div>
-<style>
-	.atp-gpay-wrapper {
-		padding: 10px 0 4px;
-	}
-
-	.atp-gpay-terms-error {
-		margin-top: 10px;
-		font-size: 13px;
-		color: #c20000;
-	}
-
-	.atp-gpay-subtitle {
-		margin: 14px 0 18px;
-		padding: 2px 0 0 2px;
-		font-size: 13px;
-		color: #555555;
-	}
-
-	#payment .payment_methods li .atp-gpay-subtitle {
-		margin-bottom: 18px !important;
-	}
-
-	.atp-gpay-terms-error__strong {
-		font-weight: 600;
-	}
-</style>
 <script>
 	(function () {
 		let responseData = <?php echo wp_json_encode( $response_data ); ?> ||
@@ -83,11 +64,25 @@ defined( 'ABSPATH' ) || exit;
 
 
 		let environment = "<?php echo esc_attr( $environment ); ?>";
-		const shopBaseCountryCode = "<?php echo esc_attr( $shopBaseCountryCode ); ?>";
+		const shopBaseCountryCode = "<?php echo esc_attr( $shopBaseCountryCode ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- shared template-arg key name with the Blocks JS payload, see docblock above. ?>";
+		// Built server-side from the same translated strings as the (now empty)
+		// #atp-gpay-terms-error markup above -- inserted/cleared as real innerHTML
+		// by enforceTermsBeforeGpay() below, not toggled via display, so the
+		// aria-live region's content actually changes (see its comment).
+		const gpayTermsErrorHtml = 
+        <?php
+			echo wp_json_encode(
+				esc_html__( 'Please read and accept the', 'platnosci-online-blue-media' )
+				. ' <span class="atp-gpay-terms-error__strong">'
+				. esc_html__( 'Terms & Conditions', 'platnosci-online-blue-media' )
+				. '</span>'
+			);
+			?>
+            ;
 		// Resolved by waitForLoader() at the bottom of this script. The loader is enqueued for
 		// this request, but an optimiser plugin, a deferred script or an unusual render order
 		// can still leave it in flight while this inline script runs -- so it is polled for
-		// rather than read once, the same way waitForDeps() polls for the Google Pay API.
+		// rather than read once.
 		let loader = null;
 
 		// How long to wait for the loader itself. It is a local file enqueued for this very
@@ -186,13 +181,13 @@ defined( 'ABSPATH' ) || exit;
 			function handleGpayClick(event) {
 				if (areTermsAccepted()) {
 					if (errorBox) {
-						errorBox.style.display = 'none';
+						errorBox.innerHTML = '';
 					}
 					return;
 				}
 
 				if (errorBox) {
-					errorBox.style.display = 'block';
+					errorBox.innerHTML = gpayTermsErrorHtml;
 				}
 
 				if (event) {
@@ -205,6 +200,40 @@ defined( 'ABSPATH' ) || exit;
 				}
 			}
 
+			// The Google Pay SDK renders its own button as a styled div/role="button",
+			// not a native <button> -- browsers only auto-convert Enter/Space to a
+			// 'click' DOM event for native interactive elements, never for an
+			// ARIA-only button, unless the widget's own JS explicitly wires that
+			// (outside our control, third-party markup). Confirmed live via
+			// VoiceOver: pressing Enter did NOTHING at all -- no click ever fired,
+			// so neither the terms check nor Google's own activation ran.
+			function handleGpayKeydown(event) {
+				if (!event || (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar')) {
+					return;
+				}
+
+				if (!areTermsAccepted()) {
+					// Shows the error and stops the event (see handleGpayClick) --
+					// nothing else to do, there is no activation to let through.
+					handleGpayClick(event);
+					return;
+				}
+
+				// Terms already accepted: still no native keydown-to-click mapping
+				// on this element, so without this the button would silently never
+				// open the Google Pay sheet for a keyboard-only user even though it
+				// looks focused and "ready". preventDefault first (Space would
+				// otherwise scroll the page); then synthesize the click this
+				// element never gets on its own, which runs through the exact same
+				// listeners (ours included, idempotently) as a real mouse click.
+				if (typeof event.preventDefault === 'function') {
+					event.preventDefault();
+				}
+				if (event.currentTarget && typeof event.currentTarget.click === 'function') {
+					event.currentTarget.click();
+				}
+			}
+
 			function bindGpayClickHandler() {
 				const gpayBtn = getGpayButton();
 				if (!gpayBtn) {
@@ -214,9 +243,14 @@ defined( 'ABSPATH' ) || exit;
 				if (gpayBtn.atpGpayTermsHandler) {
 					gpayBtn.removeEventListener('click', gpayBtn.atpGpayTermsHandler, true);
 				}
+				if (gpayBtn.atpGpayTermsKeydownHandler) {
+					gpayBtn.removeEventListener('keydown', gpayBtn.atpGpayTermsKeydownHandler, true);
+				}
 
 				gpayBtn.atpGpayTermsHandler = handleGpayClick;
 				gpayBtn.addEventListener('click', gpayBtn.atpGpayTermsHandler, true);
+				gpayBtn.atpGpayTermsKeydownHandler = handleGpayKeydown;
+				gpayBtn.addEventListener('keydown', gpayBtn.atpGpayTermsKeydownHandler, true);
 			}
 
 			function handleTermsChange(event) {
@@ -231,7 +265,7 @@ defined( 'ABSPATH' ) || exit;
 					if (event.target.matches(termsSelectors[i])) {
 						if (areTermsAccepted()) {
 							if (errorBox) {
-								errorBox.style.display = 'none';
+								errorBox.innerHTML = '';
 							}
 						}
 						return;

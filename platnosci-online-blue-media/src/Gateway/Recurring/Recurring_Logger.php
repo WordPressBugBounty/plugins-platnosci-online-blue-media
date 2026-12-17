@@ -44,6 +44,10 @@ class Recurring_Logger {
 		'secretkey',
 		'secret',
 		'authorization',
+		// Separate from 'authorization': normalize_key() exact-matches after stripping
+		// underscores/lowercasing, so Autopay's `AuthorizationCode` field (BLIK
+		// Recurring) normalizes to 'authorizationcode', a distinct string 'authorization' misses.
+		'authorizationcode',
 		'password',
 		'paymenttoken',
 		'atpcardpaymenttoken',

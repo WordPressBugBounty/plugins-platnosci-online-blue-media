@@ -1,4 +1,9 @@
-<?php
+<?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.ShortPrefixPassed -- "bm" in package name is a pre-existing convention across this codebase.
+/**
+ * WC_Gateway_Autopay_Blocks_Support — WooCommerce Blocks checkout integration.
+ *
+ * @package Ilabs\BM_Woocommerce\Integration\Woocommerce_Blocks
+ */
 
 namespace Ilabs\BM_Woocommerce\Integration\Woocommerce_Blocks;
 
@@ -8,7 +13,9 @@ use Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodTyp
 use Automattic\WooCommerce\StoreApi\Schemas\V1\CartSchema;
 use Exception;
 use Ilabs\BM_Woocommerce\Controller\Payment_Status_Controller;
+use Ilabs\BM_Woocommerce\Domain\Model\White_Label\v3\Gateway_List_Response;
 use Ilabs\BM_Woocommerce\Domain\Model\White_Label\v3\Gateway_List_Response_Factory;
+use Ilabs\BM_Woocommerce\Domain\Service\Gateway_List\Brand_Strip_Service;
 use Ilabs\BM_Woocommerce\Domain\Service\Gateway_List\Gateway_List_Channels;
 use Ilabs\BM_Woocommerce\Domain\Service\Gateway_List\Gateway_List_Mapper_Block_Checkout;
 use Ilabs\BM_Woocommerce\Domain\Service\Gateway_List\Gateway_List_Recurring_Filter;
@@ -18,6 +25,8 @@ use Ilabs\BM_Woocommerce\Gateway\Currency\Payment_Currency_Context;
 use Ilabs\BM_Woocommerce\Gateway\Google_Pay\Google_Pay_Assets;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Context;
 use Ilabs\BM_Woocommerce\Helpers\Autopay_Urls;
+use WC_Cart;
+use WC_Order;
 
 /**
  * WooCommerce Blocks integration for the Autopay (Blue Media) gateway.
@@ -27,22 +36,31 @@ use Ilabs\BM_Woocommerce\Helpers\Autopay_Urls;
 final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType {
 
 	/**
+	 * The classic WC_Payment_Gateway instance this Blocks integration wraps.
 	 *
 	 * @var Blue_Media_Gateway|null
 	 */
 	private $gateway;
 
 	/**
+	 * Payment method name used by WooCommerce Blocks registration.
+	 *
 	 * @var string
 	 */
 	protected $name = 'bluemedia';
 
 	/**
+	 * Settings passed in by WooCommerce Blocks payment method registration.
 	 *
 	 * @var array<string, mixed>
 	 */
 	protected $settings = [];
 
+	/**
+	 * Bootstrap the gateway instance for this payment method integration.
+	 *
+	 * @return void
+	 */
 	public function initialize() {
 		$this->maybe_bootstrap_gateway();
 	}
@@ -69,6 +87,8 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 	}
 
 	/**
+	 * Whether this payment method should be offered on Checkout Blocks.
+	 *
 	 * @return bool
 	 */
 	public function is_active(): bool {
@@ -84,7 +104,7 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 	 * registers `autopay_card_widget` (same URL as classic) so it loads before the Blocks bundle via script order.
 	 *
 	 * @return array<int, string>
-	 * @throws Exception
+	 * @throws Exception When the gateway list cannot be resolved.
 	 */
 	public function get_payment_method_script_handles() {
 		$this->maybe_bootstrap_gateway();
@@ -113,8 +133,8 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 
 		if ( $offer_gpay ) {
 			// Only the local loader becomes a dependency. `pay.js` itself is injected from
-			// PaymentChannelItem.tsx, in the branch that keeps the Google Pay channel in the
-			// DOM -- so a channel the frontend ends up hiding never costs a request to
+			// ChannelItem.tsx, in the branch that keeps the Google Pay channel in the DOM --
+			// so a channel the frontend ends up hiding never costs a request to
 			// pay.google.com, and never a Google cookie (AP-183).
 			$script_dependencies[] = Google_Pay_Assets::register_loader();
 		}
@@ -174,28 +194,45 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 		$is_whitelabel  = $this->gateway->is_whitelabel_mode_enabled();
 		$classification = $this->gateway->get_recurring_context()->classify_current_request();
 
-		// Fetched at most once per request, force-rebuilding the cache exactly as before
-		// (this is the initial, static page-render payload -- the live,
-		// cart-triggered refresh reuses the cache instead, see
-		// register_store_api_cart_extension()). Reused below for BOTH the recurring
-		// channel filter and has_card_channel -- never fetched twice.
+		// The same authorized resolver classify_current_request() uses, so the two can
+		// never disagree about which order (if any) this request is paying for, and the
+		// currency/amount handed to the recurring-channel filter below always match the
+		// classification. Reading the order-pay query var directly would accept any
+		// order id appended to the ordinary checkout page this method renders on, and
+		// resolve a stranger's order -- see Payment_Currency_Context::order_pay_order().
+		$order_pay = ( new Payment_Currency_Context() )->order_pay_order();
+		$currency  = $order_pay instanceof WC_Order ? $order_pay->get_currency() : get_woocommerce_currency();
+		$amount    = $order_pay instanceof WC_Order
+			? (float) $order_pay->get_total()
+			: ( WC()->cart instanceof WC_Cart ? (float) WC()->cart->get_total( 'edit' ) : 0.0 );
+
+		// Fetched at most once per request, using the same up-to-10-minute cache as
+		// Classic checkout's payment_fields() (CR-1b: this used to force-rebuild on
+		// every initial render, unlike Classic -- unified so both surfaces share one
+		// cache freshness policy; the live, cart-triggered refresh still reuses the
+		// cache, see register_store_api_cart_extension()). Reused below for BOTH the
+		// recurring channel filter and has_card_channel -- never fetched twice.
 		$gateway_list_data = [];
 		if ( $is_whitelabel ) {
 			try {
 				$gateway_list_data = blue_media()
 					->get_blue_media_gateway()
-					->gateway_list( true );
+					->gateway_list();
 			} catch ( Exception $exception ) {
 				$gateway_list_data = [];
 			}
 		}
 
-		$recurring_payload = $this->build_recurring_channels_payload( $classification, true, $gateway_list_data );
+		$recurring_payload = $this->build_recurring_channels_payload( $classification, $currency, $amount, true, $gateway_list_data );
 
 		$has_card_channel   = $this->gateway_list_api_response_contains_card_channel(
 			is_array( $gateway_list_data ) ? $gateway_list_data : []
 		);
 		$card_widget_config = $this->build_card_widget_config_payload( $has_card_channel );
+		$brand_strip        = $this->build_brand_strip(
+			$recurring_payload['gateway_list_response'],
+			$this->should_offer_google_pay_for_blocks()
+		);
 
 		return [
 			'title'                        => $this->gateway->get_title(),
@@ -222,9 +259,58 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 			'messages'                     => $this->get_payment_method_messages(),
 			'adminAjaxUrl'                 => esc_url( admin_url( 'admin-ajax.php' ) ),
 			'nonce'                        => wp_create_nonce( Payment_Status_Controller::NONCE_ACTION ),
+			// Sent alongside the nonce by the BLIK status poll. The nonce is bound to the
+			// user id it was minted under, so creating an account at checkout invalidates
+			// it mid-payment; this one is bound to the WooCommerce session instead and
+			// survives that. See Payment_Status_Controller::get_session_token() (AP-192).
+			'status_token'                 => Payment_Status_Controller::get_session_token(),
 			'environment'                  => $this->gateway->resolve_is_test_mode() ? 'sandbox' : 'production',
 			'shopBaseCountryCode'          => WC()->countries->get_base_country(),
 			'card_widget_config'           => $card_widget_config,
+			'brand_badges'                 => $brand_strip['badges'],
+			'brand_summary_text'           => $brand_strip['summary_text'],
+		];
+	}
+
+	/**
+	 * Resolve the header summary strip (max 5 badges + resolved description text,
+	 * CHECKOUT-REWRITE CR-6) from the already-filtered Gateway_List_Response
+	 * {@see build_recurring_channels_payload()} resolved for this request's `channels`
+	 * -- no new network request, and the strip can never show a channel the customer
+	 * cannot actually pick (CR-7 correction). `description` mirrors Classic's
+	 * `Hooks::append_brand_icon_strip()` -- same `Brand_Strip_Service`, same
+	 * `{methods}` token resolution, so both surfaces show identical header text.
+	 *
+	 * @param Gateway_List_Response|null $gateway_list_response        Already-filtered response, or null when no
+	 *                                                                 channel picker is offered on this request
+	 *                                                                 (non-whitelabel, renewal order, unsupported
+	 *                                                                 subscription cart, or an API error/empty list).
+	 * @param bool                       $offer_google_pay_on_checkout Whether Google Pay is currently offered on
+	 *                                                                 Checkout Blocks.
+	 *
+	 * @return array{badges: array<int,array{gatewayID:int,name:string,iconUrl:string}>, summary_text: string}
+	 */
+	private function build_brand_strip( ?Gateway_List_Response $gateway_list_response, bool $offer_google_pay_on_checkout ): array {
+		if ( null === $gateway_list_response ) {
+			return [
+				'badges'       => [],
+				'summary_text' => '',
+			];
+		}
+
+		$service = new Brand_Strip_Service();
+		$badges  = $service->get_badges( $gateway_list_response, $offer_google_pay_on_checkout );
+
+		if ( empty( $badges ) ) {
+			return [
+				'badges'       => [],
+				'summary_text' => '',
+			];
+		}
+
+		return [
+			'badges'       => $badges,
+			'summary_text' => $service->resolve_summary_text( (string) $this->gateway->get_description(), $gateway_list_response ),
 		];
 	}
 
@@ -241,6 +327,12 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 	 * `payment_fields()`).
 	 *
 	 * @param string     $classification     One of the `Recurring_Context` constants.
+	 * @param string     $currency           ISO-4217 currency of the order/cart this
+	 *                                       classification was computed for (same
+	 *                                       source as `$classification` — see call sites).
+	 * @param float      $amount             Order/cart total, same source as `$currency` —
+	 *                                       used only for the zero-amount check in
+	 *                                       `get_enabled_and_available_channels_for_currency()`.
 	 * @param bool       $force_rebuild_cache Passed to `gateway_list()` only when
 	 *                                        `$gateway_list_data` is not already supplied.
 	 * @param array|null $gateway_list_data  Already-fetched raw Gateway List response to
@@ -248,13 +340,14 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 	 *                                       second Gateway List lookup within the same
 	 *                                       request) — null fetches it internally.
 	 *
-	 * @return array{channels: array, recurring_blocked: bool, recurring_blocked_message: string}
+	 * @return array{channels: array, recurring_blocked: bool, recurring_blocked_message: string, gateway_list_response: Gateway_List_Response|null}
 	 */
-	private function build_recurring_channels_payload( string $classification, bool $force_rebuild_cache, ?array $gateway_list_data = null ): array {
+	private function build_recurring_channels_payload( string $classification, string $currency, float $amount, bool $force_rebuild_cache, ?array $gateway_list_data = null ): array {
 		$unblocked_empty = [
 			'channels'                  => [],
 			'recurring_blocked'         => false,
 			'recurring_blocked_message' => '',
+			'gateway_list_response'     => null,
 		];
 
 		if ( Recurring_Context::UNSUPPORTED_SUBSCRIPTION_CART === $classification ) {
@@ -262,6 +355,7 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 				'channels'                  => [],
 				'recurring_blocked'         => true,
 				'recurring_blocked_message' => Recurring_Context::get_unsupported_subscription_cart_message(),
+				'gateway_list_response'     => null,
 			];
 		}
 
@@ -286,7 +380,10 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 		if ( Recurring_Context::ORDINARY === $classification
 			|| Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT === $classification
 		) {
-			$response = Gateway_List_Recurring_Filter::filter( $response, $classification );
+			$allowed_gateway_ids = Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT === $classification
+				? $this->gateway->get_recurring_context()->get_enabled_and_available_channels_for_currency( $currency, $amount <= 0.0 )
+				: [];
+			$response            = Gateway_List_Recurring_Filter::filter( $response, $classification, $allowed_gateway_ids );
 		}
 
 		$offer_gpay     = $this->should_offer_google_pay_for_blocks();
@@ -311,6 +408,7 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 			'channels'                  => $channels_mapped_for_blocks,
 			'recurring_blocked'         => false,
 			'recurring_blocked_message' => '',
+			'gateway_list_response'     => $response,
 		];
 	}
 
@@ -388,12 +486,24 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 
 		$classification = $instance->gateway->get_recurring_context()->classify_cart();
 
+		// Same cart/currency source classify_cart() itself reads internally.
+		$currency = get_woocommerce_currency();
+		$amount   = WC()->cart instanceof WC_Cart ? (float) WC()->cart->get_total( 'edit' ) : 0.0;
+
 		// Cache-friendly (no forced rebuild) -- this callback fires on every cart
-		// mutation while the customer is on the checkout page, unlike the one-off,
-		// force-rebuilt fetch in get_payment_method_data(). Reuses the SAME cache
-		// gateway_list() already maintains; never a second, redundant Gateway List
-		// fetch beyond what that cache's own TTL already governs.
-		return $instance->build_recurring_channels_payload( $classification, false );
+		// mutation while the customer is on the checkout page. Reuses the SAME cache
+		// gateway_list() already maintains (shared with get_payment_method_data()'s
+		// initial fetch since CR-1b); never a second, redundant Gateway List fetch
+		// beyond what that cache's own TTL already governs.
+		$payload = $instance->build_recurring_channels_payload( $classification, $currency, $amount, false );
+
+		// The Store API schema registered in register_store_api_cart_extension() only
+		// declares these 3 keys -- gateway_list_response exists for build_brand_strip()'s
+		// page-render use (get_payment_method_data()) and is never needed by the live,
+		// cart-only extension (the header does not re-render on cart mutation).
+		unset( $payload['gateway_list_response'] );
+
+		return $payload;
 	}
 
 	/**
@@ -420,9 +530,16 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 			'messages'                     => $this->get_payment_method_messages(),
 			'adminAjaxUrl'                 => esc_url( admin_url( 'admin-ajax.php' ) ),
 			'nonce'                        => wp_create_nonce( Payment_Status_Controller::NONCE_ACTION ),
+			// Sent alongside the nonce by the BLIK status poll. The nonce is bound to the
+			// user id it was minted under, so creating an account at checkout invalidates
+			// it mid-payment; this one is bound to the WooCommerce session instead and
+			// survives that. See Payment_Status_Controller::get_session_token() (AP-192).
+			'status_token'                 => Payment_Status_Controller::get_session_token(),
 			'environment'                  => 'production',
 			'shopBaseCountryCode'          => ( $wc && $wc->countries ) ? $wc->countries->get_base_country() : '',
 			'card_widget_config'           => null,
+			'brand_badges'                 => [],
+			'brand_summary_text'           => '',
 		];
 	}
 
@@ -436,7 +553,18 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 		return [
 			'payment_failed'                          => __( 'Payment failed',
 				'platnosci-online-blue-media' ),
+			// Shown when the shop cannot determine the payment's outcome (a poll it could
+			// not verify, a timeout, a transport error). Deliberately not a failure
+			// message -- the outcome is decided by the ITN from Autopay. Same msgid as
+			// Payment_Status_Response_Value_Object::get_unknown_status_message(), so
+			// Classic and Blocks say the same thing.
+			'payment_status_unknown'                  => __( 'Waiting for transaction confirmation.',
+				'platnosci-online-blue-media' ),
 			'no_payment_channel_selected'             => __( 'No payment channel selected.',
+				'platnosci-online-blue-media' ),
+			// Same msgid as the aria-label used on #shipping_method in Classic
+			// Checkout (Payment_Channel_Renderer.php) -- one translation covers both surfaces.
+			'payment_channel'                         => __( 'Payment channel',
 				'platnosci-online-blue-media' ),
 			'enter_the_blik_code'                     => __( 'Enter the BLIK code.',
 				'platnosci-online-blue-media' ),
@@ -456,9 +584,30 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 				'platnosci-online-blue-media' ),
 			'card_payment_form_title'                 => __( 'Card payment form',
 				'platnosci-online-blue-media' ),
+			// Screen-reader-only hints (aria-describedby) for channel radios whose
+			// selection requires a further action inside the checkout itself (type a
+			// code, use an embedded widget, click a button) -- same msgids as Classic
+			// (Channel_Item_Renderer.php), one translation covers both surfaces. Only
+			// shown when that specific inline widget is actually active for the
+			// current config (see ChannelItem.tsx/resolveAriaHint()), never hardcoded
+			// per gateway ID alone -- e.g. no hint for BLIK/Google Pay/card when the
+			// merchant uses their redirect variant instead.
+			'blik_code_hint'                          => __( 'After selecting BLIK, enter the 6-digit code in the field below.',
+				'platnosci-online-blue-media' ),
+			'gpay_button_hint'                        => __( 'After selecting Google Pay, continue to the Google Pay button below to pay.',
+				'platnosci-online-blue-media' ),
+			'card_widget_hint'                        => __( 'After selecting card payment, fill in your card details in the form below.',
+				'platnosci-online-blue-media' ),
+			'bank_transfer_hint'                      => __( 'After selecting bank transfer, choose your bank from the list below.',
+				'platnosci-online-blue-media' ),
 		];
 	}
 
+	/**
+	 * Whether Google Pay should be offered on Checkout Blocks.
+	 *
+	 * @return bool
+	 */
 	private function should_offer_google_pay_for_blocks(): bool {
 		if ( ! $this->gateway->should_offer_google_pay_on_checkout() ) {
 			return false;
@@ -482,6 +631,11 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 			&& ! ( function_exists( 'is_cart' ) && is_cart() );
 	}
 
+	/**
+	 * Whether the checkout page's Terms & Conditions block has its checkbox enabled.
+	 *
+	 * @return bool
+	 */
 	private function is_terms_checkbox_enabled_in_checkout_block(): bool {
 		if ( ! function_exists( 'has_block' ) || ! function_exists( 'parse_blocks' ) ) {
 			return true;
@@ -505,7 +659,9 @@ final class WC_Gateway_Autopay_Blocks_Support extends AbstractPaymentMethodType 
 	}
 
 	/**
-	 * @param array<int,array<string,mixed>> $blocks
+	 * Recursively search parsed block tree for the checkout terms block.
+	 *
+	 * @param array<int,array<string,mixed>> $blocks Parsed block tree to search.
 	 *
 	 * @return array<string,mixed>|null
 	 */

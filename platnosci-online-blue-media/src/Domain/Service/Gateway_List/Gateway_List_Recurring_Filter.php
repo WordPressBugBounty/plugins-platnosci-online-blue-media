@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Ilabs\BM_Woocommerce\Domain\Model\White_Label\v3\Gateway;
 use Ilabs\BM_Woocommerce\Domain\Model\White_Label\v3\Gateway_List_Response;
-use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Channel_Registry;
 use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Context;
 
 /**
@@ -37,23 +37,33 @@ class Gateway_List_Recurring_Filter {
 	 * mutates the given `$response` (safe to call on an object another caller still holds
 	 * a reference to, e.g. a cached/shared hydration).
 	 *
-	 * - `ORDINARY`: every channel except 1503 (a plain purchase is never offered "pay
-	 *   with recurring card" as a one-off option).
-	 * - `SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT`: only 1503 (every other channel would be
-	 *   rejected by `Blue_Media_Gateway::process_payment()`'s guard anyway — showing them
-	 *   would be a dead end, never a silent fallback to an ordinary payment).
+	 * - `ORDINARY`: every registry-known recurring channel (see
+	 *   {@see Recurring_Channel_Registry}) is removed (a plain purchase is never
+	 *   offered "pay with recurring card/BLIK" as a one-off option) — regardless of
+	 *   `$allowed_gateway_ids`, since a channel that is merely known-but-unavailable
+	 *   must be hidden here exactly like any other.
+	 * - `SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT`: only the channels listed in
+	 *   `$allowed_gateway_ids` are kept (every other channel would be rejected by
+	 *   `Blue_Media_Gateway::process_payment()`'s guards anyway — showing them would be
+	 *   a dead end, never a silent fallback to an ordinary payment).
 	 * - `UNSUPPORTED_SUBSCRIPTION_CART` / `RENEWAL_ORDER`: returned unchanged — not this
 	 *   filter's job. Callers must not even reach here for `UNSUPPORTED_SUBSCRIPTION_CART`
 	 *   (render the blocking message instead, no channel list at all), and must never
 	 *   call this for `RENEWAL_ORDER` (that rendering path is owned entirely elsewhere).
 	 *
-	 * @param Gateway_List_Response $response       Freshly hydrated response to restrict.
-	 * @param string                $classification One of the `Recurring_Context` class
-	 *                                               constants.
+	 * @param Gateway_List_Response $response           Freshly hydrated response to restrict.
+	 * @param string                $classification     One of the `Recurring_Context` class
+	 *                                                   constants.
+	 * @param array<int, int>       $allowed_gateway_ids GatewayIDs to keep when
+	 *                                                   `$classification` is
+	 *                                                   `SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT`
+	 *                                                   (ignored for every other
+	 *                                                   classification) — typically
+	 *                                                   `Recurring_Context::get_enabled_and_available_channels_for_currency()`.
 	 *
 	 * @return Gateway_List_Response
 	 */
-	public static function filter( Gateway_List_Response $response, string $classification ): Gateway_List_Response {
+	public static function filter( Gateway_List_Response $response, string $classification, array $allowed_gateway_ids ): Gateway_List_Response {
 		if ( Recurring_Context::ORDINARY !== $classification
 			&& Recurring_Context::SUPPORTED_SUBSCRIPTION_FIRST_PAYMENT !== $classification
 		) {
@@ -65,10 +75,12 @@ class Gateway_List_Recurring_Filter {
 		$filtered_gateways = array_values(
 			array_filter(
 				$response->getGatewayList() ?? [],
-				static function ( Gateway $gateway ) use ( $keep_only_recurring_channel ): bool {
-					$is_recurring_channel = Blue_Media_Gateway::CARD_RECURRING_CHANNEL === $gateway->getGatewayID();
+				static function ( Gateway $gateway ) use ( $keep_only_recurring_channel, $allowed_gateway_ids ): bool {
+					if ( $keep_only_recurring_channel ) {
+						return in_array( $gateway->getGatewayID(), $allowed_gateway_ids, true );
+					}
 
-					return $keep_only_recurring_channel ? $is_recurring_channel : ! $is_recurring_channel;
+					return ! Recurring_Channel_Registry::is_known( $gateway->getGatewayID() );
 				}
 			)
 		);

@@ -11,6 +11,7 @@ namespace Ilabs\BM_Woocommerce\Gateway\Recurring;
 defined( 'ABSPATH' ) || exit;
 
 use Ilabs\BM_Woocommerce\Gateway\Autopay_Payment_Protocol;
+use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
 use RuntimeException;
 use WC_Order;
 use WPDesk\FlexibleSubscriptions\Subscription\Subscription;
@@ -61,11 +62,38 @@ class Renewal_Payment_Handler {
 		$recurring_data = $store->get_recurring_data( $subscription );
 
 		if ( null === $recurring_data ) {
-			// No active instrument (never activated, or deactivated by RPDN/cancellation)
-			// -- an odnowienie bez aktywnego powiązania never sends a charge.
+			// No active instrument -- never activated, or deactivated by RPDN/
+			// cancellation. An odnowienie bez aktywnego powiązania never sends a
+			// charge; mark the renewal order failed so WooCommerce's own
+			// `customer_failed_order` email fires, which already carries a "pay now"
+			// link via Renewal_Failed_Order_Email_Cta.
 			blue_media()->get_woocommerce_logger()->log_warning(
 				sprintf( '[Renewal_Payment_Handler] [no active recurring instrument] [renewal_order_id: %d]', $renewal_order->get_id() )
 			);
+
+			$gateway = blue_media()->get_blue_media_gateway();
+
+			if ( $gateway instanceof Blue_Media_Gateway ) {
+				$gateway->update_order_status(
+					$renewal_order,
+					$gateway->get_currency_aware_option( 'wc_payment_status_on_bm_failure', 'failed' ),
+					'Autopay recurring: no active recurring instrument (mandate never established or deactivated)'
+				);
+
+				// Plain-language companion to the technical note above, which reads
+				// as diagnostics rather than an explanation. Deliberately NOT a
+				// customer note: WC_Order::add_order_note()'s second argument fires
+				// `woocommerce_new_customer_note` itself, and the `failed`
+				// transition just made above already sends WooCommerce's own
+				// customer failed-order email, which Renewal_Failed_Order_Email_Cta
+				// extends with the pay-now link. Marking this one customer-facing
+				// would mail the customer twice about one failed renewal; the
+				// reason itself was already explained to them at purchase time, by
+				// the fallback or by Activation_Watchdog_Job.
+				$renewal_order->add_order_note(
+					__( 'Automatic renewal is not available for this subscription, so this renewal could not be charged automatically. The customer has been sent a payment link to pay for it manually.', 'platnosci-online-blue-media' )
+				);
+			}
 
 			return;
 		}

@@ -136,6 +136,23 @@ class Css_Editor {
 		return $this->enabled;
 	}
 
+	/**
+	 * Switches the feature off without touching the stored CSS.
+	 *
+	 * Used by Custom_Css_5_2_0_Migration, which has to stop a merchant's rules
+	 * from landing on rewritten checkout markup while keeping the rules
+	 * themselves so the merchant can review and restore them. Writing the switch
+	 * belongs here rather than in the migration, so the option key stays knowledge
+	 * of this class alone.
+	 *
+	 * @return void
+	 */
+	public function disable(): void {
+		Helper::update_gateway_option( $this->get_switcher_checkbox_option_id(), 'no' );
+
+		$this->enabled = false;
+	}
+
 	private function get_default_css_code(): string {
 		$message = __( 'Insert your CSS code here', 'platnosci-online-blue-media' );
 

@@ -61,9 +61,34 @@ class Payment_Currency_Context {
 	}
 
 	/**
-	 * Order targeted by the WooCommerce order-pay endpoint.
+	 * Order targeted by the WooCommerce order-pay endpoint — but only when the request
+	 * proves the visitor may pay for it.
 	 *
-	 * @return WC_Order|null Order when this request is an order-pay request, null otherwise.
+	 * `order-pay` is one of WooCommerce's registered PUBLIC query vars
+	 * (`WC_Query::add_query_vars()`), so `?order-pay=<id>` is honoured on ANY front-end
+	 * URL, not just the real endpoint. `get_query_var()` on its own is therefore
+	 * attacker-controlled input, and this method is what the whole request's currency
+	 * resolution hangs off ({@see self::resolve_code()}) — without the check below,
+	 * appending `?order-pay=<someone else's id>` to the checkout URL would pick a
+	 * stranger's order and let it decide the bound currency (and therefore which
+	 * ServiceID/key signs the payment and which channels are offered), while leaking
+	 * that order's total and currency into the page. Classic checkout is protected by
+	 * WooCommerce itself (`WC_Shortcode_Checkout::order_pay()` refuses to render a
+	 * payment form on a key mismatch), but block checkout's
+	 * `WC_Gateway_Autopay_Blocks_Support::get_payment_method_data()` runs on an ordinary
+	 * checkout-page render, where nothing else stands in the way.
+	 *
+	 * The order key is exactly the capability WooCommerce requires for this endpoint, in
+	 * both `WC_Shortcode_Checkout::order_pay()` and `WC_Form_Handler::pay_action()`, and
+	 * every pay URL this plugin hands out carries it
+	 * (`WC_Order::get_checkout_payment_url()`). Deliberately NOT also gated on
+	 * `needs_payment()`: that is order state, which WooCommerce already handles by
+	 * redirecting a paid order away from this endpoint, and folding it in here would
+	 * silently switch every caller to cart/shop-currency behaviour on a legitimate
+	 * order-pay page for an order in an unexpected status.
+	 *
+	 * @return WC_Order|null Order when this is an authorized order-pay request, null
+	 *                       otherwise (callers then fall back to cart/shop context).
 	 */
 	public function order_pay_order(): ?WC_Order {
 		if ( ! function_exists( 'get_query_var' ) ) {
@@ -76,9 +101,29 @@ class Payment_Currency_Context {
 			return null;
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only authorization check on a GET endpoint; the order key IS the credential being verified, exactly as WooCommerce does here. Nothing is written or charged on this path.
+		$submitted_key = isset( $_GET['key'] ) && is_string( $_GET['key'] )
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see above.
+			? sanitize_text_field( wp_unslash( $_GET['key'] ) )
+			: '';
+
+		if ( '' === $submitted_key ) {
+			return null;
+		}
+
 		$order = wc_get_order( $order_pay_id );
 
-		return $order instanceof WC_Order ? $order : null;
+		if ( ! $order instanceof WC_Order || $order->get_id() !== $order_pay_id ) {
+			return null;
+		}
+
+		// hash_equals(), not ===: this compares a secret, so the comparison must not leak
+		// how much of the key matched through its own timing.
+		if ( ! hash_equals( (string) $order->get_order_key(), $submitted_key ) ) {
+			return null;
+		}
+
+		return $order;
 	}
 
 	/**

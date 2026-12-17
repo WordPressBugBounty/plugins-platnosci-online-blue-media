@@ -1,8 +1,8 @@
 <?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.ShortPrefixPassed -- "bm" in package name is a pre-existing convention across this codebase.
 /**
  * Renewal_Failed_Order_Email_Cta — adds a direct "pay this renewal now" link to
- * WooCommerce's own customer "failed order" email, for a failed Autopay
- * card-recurring renewal only.
+ * WooCommerce's own customer "failed order" email, for a failed Autopay-recurring
+ * renewal order (card or BLIK).
  *
  * Hooks `woocommerce_email_order_meta`, which fires on every WooCommerce order
  * email (including the ADMIN failed-order email and every other transactional
@@ -12,11 +12,9 @@
  * templates already call this exact action (verified directly against the
  * installed WooCommerce version), so no template copy needs to be maintained.
  *
- * Reuses {@see Manual_Renewal_Eligibility} — the SAME predicate
- * `Blue_Media_Gateway::payment_fields()`/`process_payment()` already gate MANUAL
- * repayment on — never a second, independently-derived eligibility check. If the
- * standard customer email is disabled in WooCommerce settings, this hook never
- * fires and no substitute message is ever sent by this plugin.
+ * The CTA always links to the plain `get_checkout_payment_url()`, never an implicit
+ * "charge the saved instrument" action -- so a MANUAL-less channel (BLIK) still
+ * gets this link, unless the customer email itself is disabled.
  *
  * @package bm-woocommerce
  */
@@ -116,16 +114,14 @@ class Renewal_Failed_Order_Email_Cta {
 		if ( ! $subscription instanceof Subscription
 			|| $subscription->is_manual()
 			|| 'bluemedia' !== $subscription->get_payment_method()
+			|| $subscription->is_finalized()
 		) {
-			return false; // No resolvable subscription, or the subscription itself is not an Autopay-recurring one.
+			// No resolvable subscription, not an Autopay one, or in a terminal
+			// state that never permits a further charge.
+			return false;
 		}
 
-		// The exact same predicate payment_fields()/process_payment() already gate
-		// MANUAL on -- reused, not reimplemented. Manual_Renewal_Eligibility::evaluate()
-		// already safely returns not-eligible (never fatals) if the gateway cannot be
-		// resolved in this request's context -- see its own Recurring_Background_Context/
-		// RuntimeException handling, already implemented.
-		return Manual_Renewal_Eligibility::evaluate( $order )['eligible'];
+		return true;
 	}
 
 	/**

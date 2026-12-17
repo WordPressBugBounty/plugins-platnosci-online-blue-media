@@ -38,29 +38,31 @@ msgstr "Autopay S.A."
 msgid "It looks like the developer version of the Autopay plug-in is installed instead of the production release. Remove this plugin and install it from this URL: %s"
 msgstr "Es scheint die Entwickler-Version des Autopay-Plugins installiert zu sein statt der Produktiv-Version. Entferne das Plugin und installiere es von dieser URL: %s"
 
-#: src/Controller/Model/Payment_Status_Response_Value_Object.php:109
+#: src/Controller/Model/Payment_Status_Response_Value_Object.php:140
 msgid "Payment successful."
 msgstr "Zahlung erfolgreich."
 
-#: src/Controller/Model/Payment_Status_Response_Value_Object.php:113
+#: src/Controller/Model/Payment_Status_Response_Value_Object.php:144
 msgid "Check your device."
 msgstr "Prüfe dein Gerät."
 
-#: src/Controller/Model/Payment_Status_Response_Value_Object.php:117
-#: src/Gateway/Blue_Media_Gateway.php:1901
-#: src/Gateway/Blue_Media_Gateway.php:2386
-#: templates/blik_0.php:8
+#: src/Controller/Model/Payment_Status_Response_Value_Object.php:148
+#: src/Gateway/Blue_Media_Gateway.php:2068
+#: src/Gateway/Blue_Media_Gateway.php:2615
+#: templates/blik_0.php:14
+#: templates/blik_recurring.php:14
 #: templates/settings_field_status.php:10
 #: templates/settings_status.php:11
 msgid "Payment failed."
 msgstr "Zahlung fehlgeschlagen."
 
-#: src/Controller/Model/Payment_Status_Response_Value_Object.php:121
+#: src/Controller/Model/Payment_Status_Response_Value_Object.php:133
+#: src/Controller/Model/Payment_Status_Response_Value_Object.php:152
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:561
 msgid "Waiting for transaction confirmation."
 msgstr "Warten auf Transaktionsbestätigung."
 
-#: src/Controller/Payment_Status_Controller.php:106
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:435
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:554
 #: src/Utilities/Test_Connection/Payment_Status_Controller.php:57
 msgid "Payment failed"
 msgstr "Zahlung fehlgeschlagen"
@@ -78,95 +80,95 @@ msgstr "Nonce-Überprüfung fehlgeschlagen"
 msgid "Order create failed"
 msgstr "Bestellung konnte nicht erstellt werden"
 
-#: src/Domain/Model/White_Label/Config.php:23
+#: src/Domain/Model/White_Label/Config.php:39
 msgid "Pay comfortably using BLIK payments"
 msgstr "Bequem mit BLIK bezahlen"
 
-#: src/Domain/Model/White_Label/Config.php:39
+#: src/Domain/Model/White_Label/Config.php:47
 msgid "Card Payment"
 msgstr "Kartenzahlung"
 
-#: src/Domain/Model/White_Label/Config.php:42
-#: src/Domain/Model/White_Label/Config.php:44
+#: src/Domain/Model/White_Label/Config.php:50
+#: src/Domain/Model/White_Label/Config.php:52
 msgid "We will redirect you to the website of our partner Autopay, where you will provide your card details"
 msgstr "Wir leiten dich zur Website unseres Partners Autopay weiter, wo du deine Kartendaten eingibst"
 
-#: src/Domain/Model/White_Label/Config.php:49
+#: src/Domain/Model/White_Label/Config.php:57
 msgid "Online bank transfer"
 msgstr "Online-Überweisung"
 
-#: src/Domain/Model/White_Label/Config.php:55
+#: src/Domain/Model/White_Label/Config.php:62
 msgid "VisaMobile"
 msgstr "Visa Mobile"
 
-#: src/Domain/Model/White_Label/Config.php:58
-#: src/Domain/Model/White_Label/Config.php:60
+#: src/Domain/Model/White_Label/Config.php:65
+#: src/Domain/Model/White_Label/Config.php:67
 msgid "Enter your phone number and confirm the payment in the application"
 msgstr "Gib deine Telefonnummer ein und bestätige die Zahlung in der App"
 
-#: src/Domain/Model/White_Label/Config.php:64
+#: src/Domain/Model/White_Label/Config.php:71
 msgid "Google Pay"
 msgstr "Google Pay"
 
-#: src/Domain/Model/White_Label/Config.php:67
-#: src/Domain/Model/White_Label/Config.php:69
-#: src/Domain/Model/White_Label/Config.php:78
-#: src/Domain/Model/White_Label/Config.php:80
+#: src/Domain/Model/White_Label/Config.php:74
+#: src/Domain/Model/White_Label/Config.php:76
+#: src/Domain/Model/White_Label/Config.php:85
+#: src/Domain/Model/White_Label/Config.php:87
 msgid "Pay without having to log in to online banking"
 msgstr "Bezahlen ohne Login ins Onlinebanking"
 
-#: src/Domain/Model/White_Label/Config.php:73
+#: src/Domain/Model/White_Label/Config.php:80
 msgid "Apple Pay"
 msgstr "Apple Pay"
 
-#: src/Domain/Model/White_Label/Config.php:86
+#: src/Domain/Model/White_Label/Config.php:91
 msgid "Alior installments"
 msgstr "Alior-Raten"
 
-#: src/Domain/Model/White_Label/Config.php:94
+#: src/Domain/Model/White_Label/Config.php:99
 msgid "PayPo"
 msgstr "PayPo"
 
-#: src/Domain/Model/White_Label/Config.php:101
+#: src/Domain/Model/White_Label/Config.php:106
 msgid "Spingo"
 msgstr "Spingo"
 
-#: src/Domain/Model/White_Label/Config.php:104
-#: src/Domain/Model/White_Label/Config.php:106
+#: src/Domain/Model/White_Label/Config.php:109
+#: src/Domain/Model/White_Label/Config.php:111
 msgid "Deferred payment for companies"
 msgstr "Aufgeschobene Zahlung für Unternehmen"
 
-#: src/Domain/Model/White_Label/Config.php:110
+#: src/Domain/Model/White_Label/Config.php:115
 msgid "BLIK Pay Later"
 msgstr "BLIK Später zahlen"
 
-#: src/Domain/Model/White_Label/Config.php:113
-#: src/Domain/Model/White_Label/Config.php:115
+#: src/Domain/Model/White_Label/Config.php:118
+#: src/Domain/Model/White_Label/Config.php:120
 msgid "Buy now and pay within 30 days"
 msgstr "Jetzt kaufen und innerhalb von 30 Tagen zahlen"
 
-#: src/Domain/Model/White_Label/Config.php:137
-#: src/Domain/Model/White_Label/Config.php:148
+#: src/Domain/Model/White_Label/Config.php:151
+#: src/Domain/Model/White_Label/Config.php:167
 msgid "Pick up your purchases, check them out and pay later - in 30 days or in convenient installments."
 msgstr "Ware erhalten, prüfen und später zahlen – in 30 Tagen oder in Raten."
 
-#: src/Domain/Model/White_Label/Config.php:139
-#: src/Domain/Model/White_Label/Config.php:150
+#: src/Domain/Model/White_Label/Config.php:153
+#: src/Domain/Model/White_Label/Config.php:169
 msgid "We will redirect you to the PayPo partner website."
 msgstr "Wir leiten dich zur PayPo-Partnerseite weiter."
 
-#: src/Domain/Model/White_Label/Config.php:141
-#: src/Domain/Model/White_Label/Config.php:152
+#: src/Domain/Model/White_Label/Config.php:155
+#: src/Domain/Model/White_Label/Config.php:171
 msgid "Get the details."
 msgstr "Details anzeigen."
 
-#: src/Domain/Model/White_Label/Config.php:178
-#: src/Domain/Model/White_Label/Config.php:186
+#: src/Domain/Model/White_Label/Config.php:212
+#: src/Domain/Model/White_Label/Config.php:225
 msgid "Spread the payment into convenient installments and buy without any problems."
 msgstr "Kaufpreis bequem in Raten zahlen."
 
-#: src/Domain/Model/White_Label/Config.php:180
-#: src/Domain/Model/White_Label/Config.php:188
+#: src/Domain/Model/White_Label/Config.php:214
+#: src/Domain/Model/White_Label/Config.php:227
 msgid "Find out more"
 msgstr "Mehr erfahren"
 
@@ -194,7 +196,7 @@ msgstr "Funktion aktiviert"
 msgid "Changes have been saved."
 msgstr "Änderungen gespeichert."
 
-#: src/Domain/Service/Custom_Styles/Css_Editor.php:140
+#: src/Domain/Service/Custom_Styles/Css_Editor.php:157
 msgid "Insert your CSS code here"
 msgstr "CSS-Code hier einfügen"
 
@@ -262,12 +264,13 @@ msgstr "Kampagnen-Tracking über Autopay aktivieren und Produktstream veröffent
 #: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:115
 #: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:180
 #: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:212
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:659
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:763
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:776
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:789
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:802
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:815
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:242
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:683
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:787
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:800
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:813
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:826
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:839
 #: templates/settings_field_currency_remove.php:47
 msgid "Yes"
 msgstr "Ja"
@@ -275,12 +278,13 @@ msgstr "Ja"
 #: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:116
 #: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:181
 #: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:213
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:660
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:762
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:775
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:788
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:801
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:814
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:243
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:684
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:786
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:799
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:812
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:825
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:838
 msgid "No"
 msgstr "Nein"
 
@@ -297,7 +301,7 @@ msgid "Test Connection"
 msgstr "Verbindung testen"
 
 #: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:160
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:590
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:614
 msgid "Expected format: G-XXXXXXX"
 msgstr "Erwartetes Format: G-XXXXXXX"
 
@@ -325,194 +329,194 @@ msgstr "dieses Formular"
 msgid "Payments processed using sandbox environment will not affect store’s settlement with Autopay. Sandbox allows stores to verify integration with Autopay and configuration of this plugin."
 msgstr "Zahlungen im Sandbox-Modus wirken sich nicht auf die Abrechnung mit Autopay aus. Damit kannst du Integration und Plugin-Konfiguration testen."
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:248
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:272
 msgid "Select mode of displaying payment methods"
 msgstr "Anzeigemodus für Zahlungsarten auswählen"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:259
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:417
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:446
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:707
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:283
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:441
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:470
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:731
 msgid "Learn more"
 msgstr "Mehr erfahren"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:273
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:297
 msgid "Redirect to Autopay’s hosted payment page"
 msgstr "Zur Autopay-Zahlungsseite weiterleiten"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:275
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:299
 msgid "Display each payment method separately"
 msgstr "Jede Zahlungsart einzeln anzeigen"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:292
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:316
 msgid "Service identifier"
 msgstr "Service-Kennung"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:294
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:339
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:318
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:363
 msgid "Consists of numbers only. Is unique for each store."
 msgstr "Besteht nur aus Zahlen und ist für jeden Shop einzigartig."
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:304
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:327
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:348
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:369
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:503
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:599
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:616
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:632
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:328
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:351
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:372
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:393
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:527
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:623
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:640
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:656
 msgid "where to find?"
 msgstr "wo finde ich das?"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:315
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:339
 msgid "Configuration key (hash)"
 msgstr "Konfigurationsschlüssel (Hash)"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:317
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:360
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:341
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:384
 msgid "Key containing numbers and lowercase letters to verify communication. Do not share it with anyone."
 msgstr "Schlüssel aus Zahlen und Kleinbuchstaben zur Kommunikationsprüfung. Nicht weitergeben."
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:337
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:361
 msgid "Test service identifier"
 msgstr "Test-Service-ID"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:358
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:382
 msgid "Test configuration key (hash)"
 msgstr "Test-Konfigurationsschlüssel (Hash)"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:396
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:420
 msgid "BLIK payment type"
 msgstr "BLIK-Zahlungsart"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:402
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:426
 msgid "redirect payer to BLIK’s website"
 msgstr "Zahler zur BLIK-Website weiterleiten"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:404
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:428
 msgid "enter BLIK code directly on your store"
 msgstr "BLIK-Code direkt im Shop eingeben"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:475
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:499
 msgid "Header and description at checkout"
 msgstr "Überschrift und Beschreibung im Checkout"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:483
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:507
 msgid "Payment method title"
 msgstr "Titel der Zahlungsmethode"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:494
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:518
 msgid "Payment method description"
 msgstr "Beschreibung der Zahlungsmethode"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:557
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:581
 #: templates/settings_field_channels.php:45
 msgid "Allowed payment method list"
 msgstr "Liste zulässiger Zahlungsarten"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:562
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:877
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:586
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:901
 msgid "Import now"
 msgstr "Jetzt importieren"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:588
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:612
 #: templates/settings_ga4_modals.php:5
 msgid "Measurement identifier"
 msgstr "Measurement-Kennung"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:605
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:629
 #: templates/settings_ga4_modals.php:22
 msgid "Stream ID"
 msgstr "Stream-ID"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:607
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:631
 msgid "The identifier is in numeric format."
 msgstr "Die Kennung ist numerisch."
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:622
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:646
 #: templates/settings_ga4_modals.php:41
 msgid "Google Analytics API secret"
 msgstr "Google-Analytics-API-Secret"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:639
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:663
 msgid "Order status triggering the event ‘Completion of transaction’"
 msgstr "Bestellstatus, der das Ereignis \"Completion of transaction\" auslöst"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:667
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:691
 msgid "Once connected with this plugin, Google Analytics will start registering the following events:"
 msgstr "Nach der Verbindung zeichnet Google Analytics die folgenden Ereignisse auf:"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:695
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:719
 msgid "Payment statuses"
 msgstr "Zahlungsstatus"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:698
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:722
 msgid "Choose how your order statuses will change depending on the status payment has in Autopay."
 msgstr "Lege fest, wie sich Bestellstatus in Abhängigkeit vom Autopay-Zahlungsstatus ändern."
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:713
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:737
 msgid "Payment started"
 msgstr "Zahlung gestartet"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:723
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:747
 msgid "Payment accepted"
 msgstr "Zahlung akzeptiert"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:733
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:757
 msgid "Payment accepted for purchase of ONLY digital products"
 msgstr "Zahlung akzeptiert (nur digitale Produkte)"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:743
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:767
 msgid "Payment rejected"
 msgstr "Zahlung abgelehnt"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:754
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:778
 msgid "Debug mode"
 msgstr "Debugmodus"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:756
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:780
 msgid "Enable debug mode"
 msgstr "Debugmodus aktivieren"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:768
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:792
 msgid "Sandbox mode for logged-in administrator"
 msgstr "Sandbox-Modus für angemeldete Administratoren"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:781
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:805
 msgid "Show Autopay payment gateway in Checkout only to logged-in administrators"
 msgstr "Autopay-Zahlungsgateway im Checkout nur angemeldeten Administratoren anzeigen"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:794
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:818
 msgid "Show countdown screen before redirection to increase compatibility"
 msgstr "Countdown vor Weiterleitung anzeigen (Kompatibilität erhöhen)"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:807
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:831
 msgid "Compatibility mode with third-party plugins that reload checkout fragments"
 msgstr "Kompatibilitätsmodus für Dritt-Plugins, die Checkout-Bereiche neu laden"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:821
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:845
 msgid "Alternative transaction start production URL"
 msgstr "Alternative Start-URL für Produktionstransaktion"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:830
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:854
 msgid "Alternative transaction start test URL"
 msgstr "Alternative Start-URL für Testtransaktion"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:872
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:896
 msgid "Import settings from legacy plugin"
 msgstr "Einstellungen aus dem vorherigen Plugin importieren"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:884
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:908
 #: templates/settings_css_editor.php:13
 #: templates/settings_field_css_editor.php:14
 msgid "Use own CSS styles"
 msgstr "Eigene CSS-Stile verwenden"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:907
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:931
 msgid "In the available payment methods list we will render a separate, dedicated button for each of the payment methods available through Autopay."
 msgstr "In der Zahlungsartenliste wird für jede über Autopay verfügbare Methode ein eigener Button angezeigt."
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:909
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:933
 msgid "In the available payment methods list we will render one button, upon clicking which payer will be redirected to Autopay’s hosted payment page where all available payment methods will be displayed."
 msgstr "In der Zahlungsartenliste wird ein einzelner Button angezeigt, der zur von Autopay gehosteten Zahlungsseite mit allen verfügbaren Methoden führt."
 
@@ -529,99 +533,101 @@ msgstr "Bestellung konnte nicht erstellt werden"
 msgid "Failed to delete test order"
 msgstr "Testbestellung konnte nicht gelöscht werden"
 
-#: src/Gateway/Blue_Media_Gateway.php:222
+#: src/Gateway/Blue_Media_Gateway.php:233
 msgid "Autopay Instant payment"
 msgstr "Autopay-Sofortzahlung"
 
-#: src/Gateway/Blue_Media_Gateway.php:225
-#: src/Gateway/Blue_Media_Gateway.php:2534
+#: src/Gateway/Blue_Media_Gateway.php:236
+#: src/Gateway/Blue_Media_Gateway.php:3053
 msgid "Instant payment, BLIK, credit card, Google Pay, Apple Pay"
 msgstr "Sofortzahlung, BLIK, Kreditkarte, Google Pay, Apple Pay"
 
-#: src/Gateway/Blue_Media_Gateway.php:2533
+#: src/Gateway/Blue_Media_Gateway.php:3052
 msgid "Autopay gateway"
 msgstr "Autopay-Zahlungsgateway"
 
-#: src/Gateway/Blue_Media_Gateway.php:1311
+#: src/Gateway/Blue_Media_Gateway.php:1456
 msgid "Autopay payments: Cannot redirect to payment because no payment channel selected."
 msgstr "Autopay-Zahlungen: Weiterleitung zur Zahlung nicht möglich, da kein Zahlungskanal ausgewählt wurde."
 
-#: src/Gateway/Blue_Media_Gateway.php:1350
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:443
+#: src/Gateway/Blue_Media_Gateway.php:1495
+#: src/Gateway/Blue_Media_Gateway.php:1767
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:573
 msgid "The code you provided is invalid. Code should be 6 digits."
 msgstr "Ungültiger BLIK-Code. Er muss 6 Ziffern haben."
 
-#: src/Gateway/Blue_Media_Gateway.php:1679
+#: src/Gateway/Blue_Media_Gateway.php:1843
 msgid "Autopay: Payment process started for order ID:"
 msgstr "Autopay: Zahlungsvorgang gestartet für Bestell-ID:"
 
-#: src/Gateway/Blue_Media_Gateway.php:2376
+#: src/Gateway/Blue_Media_Gateway.php:2605
 msgid "Autopay: BLIK-0 payment process started for order ID:"
 msgstr "Autopay: BLIK-0-Zahlungsvorgang gestartet für Bestell-ID:"
 
-#: src/Gateway/ITN_Webhook_Handler.php:731
+#: src/Gateway/ITN_Webhook_Handler.php:762
 msgid "validate_itn_hash - not valid"
 msgstr "validate_itn_hash – ungültig"
 
-#: src/Gateway/Blue_Media_Gateway.php:2508
+#: src/Gateway/Blue_Media_Gateway.php:3027
 msgid "Payment method title has been truncated to 80 characters."
 msgstr "Titel der Zahlungsmethode wurde auf 80 Zeichen gekürzt."
 
-#: src/Gateway/Blue_Media_Gateway.php:2519
+#: src/Gateway/Blue_Media_Gateway.php:3038
 msgid "Payment method description has been truncated to 500 characters."
 msgstr "Beschreibung der Zahlungsmethode wurde auf 500 Zeichen gekürzt."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:213
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:412
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:252
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:524
 msgid "Pay with Autopay"
 msgstr "Mit Autopay bezahlen"
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:437
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:563
 msgid "No payment channel selected."
 msgstr "Kein Zahlungskanal ausgewählt."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:439
-#: templates/blik_0.php:28
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:569
+#: templates/blik_0.php:63
+#: templates/blik_recurring.php:63
 msgid "Enter the BLIK code."
 msgstr "Gib den BLIK-Code ein."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:441
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:571
 msgid "You'll find it in your banking app."
 msgstr "Du findest ihn in deiner Banking-App."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:451
-#: templates/card_widget.php:21
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:581
+#: templates/card_widget.php:23
 msgid "Enter your card details in the form above to place the order."
 msgstr "Geben Sie Ihre Kartendaten im Formular oben ein, um die Bestellung aufzugeben."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:453
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:583
 msgid "Complete the card form before placing the order."
 msgstr "Füllen Sie das Kartenformular aus, bevor Sie die Bestellung aufgeben."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:455
-#: templates/card_widget.php:46
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:585
+#: templates/card_widget.php:48
 msgid "Card payment form"
 msgstr "Karten-Zahlungsformular"
 
-#: src/Gateway/Blue_Media_Gateway.php:1364
-#: src/Gateway/Blue_Media_Gateway.php:1446
-#: src/Gateway/Blue_Media_Gateway.php:2190
+#: src/Gateway/Blue_Media_Gateway.php:1509
+#: src/Gateway/Blue_Media_Gateway.php:1591
+#: src/Gateway/Blue_Media_Gateway.php:2388
 msgid "Card payment data is missing. Please complete the card form and try again."
 msgstr "Kartenzahlungsdaten fehlen. Bitte füllen Sie das Kartenformular aus und versuchen Sie es erneut."
 
-#: src/Plugin.php:289
+#: src/Plugin.php:353
 msgid "Unpaid order cancelled - time limit reached."
 msgstr "Unbezahlte Bestellung storniert – Zeitlimit erreicht."
 
-#: src/Plugin.php:648
+#: src/Plugin.php:790
 msgid "The selected currency is not supported by the Autopay payment gateway. The gateway has been disabled"
 msgstr "Die ausgewählte Währung wird vom Autopay-Zahlungsgateway nicht unterstützt. Das Gateway wurde deaktiviert."
 
-#: src/Plugin.php:845
+#: src/Plugin.php:1347
 msgid "Autopay BLIK-0: Timed out while waiting for confirmation."
 msgstr "Autopay BLIK-0: Zeitüberschreitung beim Warten auf Bestätigung."
 
-#: src/Plugin.php:974
+#: src/Plugin.php:1533
 msgid "The block-based payment module will not work with the installed version of Woocommerce. Install at least 8.1.0 version."
 msgstr "Das blockbasierte Zahlungsmodul funktioniert mit der installierten WooCommerce-Version nicht. Bitte mindestens 8.1.0 installieren."
 
@@ -817,7 +823,8 @@ msgstr "Ein kritischer Fehler ist aufgetreten"
 msgid "The testing procedure was stopped by a critical error. Copy the log contents to the clipboard and download the logs to disk. If you don't see the error message or can't download the logs to disk, ask the administrator for the server error log file."
 msgstr "Der Testvorgang wurde durch einen kritischen Fehler gestoppt. Kopiere den Loginhalt in die Zwischenablage und lade ihn herunter. Wenn keine Fehlermeldung sichtbar ist oder der Download scheitert, bitte den Administrator um das Server-Error-Log."
 
-#: templates/blik_0.php:33
+#: templates/blik_0.php:70
+#: templates/blik_recurring.php:70
 msgid "The code has 6 digits. You'll find it in your banking app."
 msgstr "Der Code hat 6 Ziffern. Du findest ihn in deiner Banking-App."
 
@@ -870,7 +877,7 @@ msgstr "Details anzeigen"
 msgid "Set the order at checkout"
 msgstr "Legen Sie die Reihenfolge an der Kasse fest"
 
-#: src/Gateway/Blue_Media_Gateway.php:2577
+#: src/Gateway/Blue_Media_Gateway.php:3096
 msgid "Reset to default"
 msgstr "Auf Standard zurücksetzen"
 
@@ -1087,15 +1094,15 @@ msgstr "Verbindung testen"
 msgid "Test transaction"
 msgstr "Testtransaktion"
 
-#: templates/settings_vas.php:31
+#: templates/settings_vas.php:40
 msgid "Oops, something went wrong!"
 msgstr "Ups, etwas ist schiefgelaufen!"
 
-#: templates/settings_vas.php:33
+#: templates/settings_vas.php:46
 msgid "The list of services for Merchant couldn't be loaded. This may be a temporary problem. Try again in a while. If it still doesn't work,"
 msgstr "Die Serviceliste für den Händler konnte nicht geladen werden. Das kann ein vorübergehendes Problem sein. Versuche es später erneut. Wenn es weiterhin nicht funktioniert,"
 
-#: templates/settings_vas.php:35
+#: templates/settings_vas.php:52
 msgid "let us know."
 msgstr "gib uns Bescheid."
 
@@ -1107,58 +1114,58 @@ msgstr "Aussehen"
 msgid "Advanced"
 msgstr "Erweiterte"
 
-#: src/Gateway/Blue_Media_Gateway.php:2545
+#: src/Gateway/Blue_Media_Gateway.php:3064
 msgid "Title and description have been reset to defaults."
 msgstr "Titel und Beschreibung wurden auf die Standardwerte zurückgesetzt."
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:650
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:674
 msgid "ITN SUCCESS triggering the event ‘Completion of transaction’ instead of order status"
 msgstr "ITN SUCCESS löst das Ereignis 'Abschluss der Transaktion' anstelle des Bestellstatus aus"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:653
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:677
 msgid "If you select “Yes,” a “purchase” event will be sent immediately once an ITN SUCCESS status message is received for the order."
 msgstr "Wenn Sie \"Ja\" auswählen, wird ein \"Kauf\"-Ereignis sofort gesendet, sobald eine ITN SUCCESS-Statusnachricht für die Bestellung eingeht."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:445
-#: templates/google_pay.php:42
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:575
+#: templates/google_pay.php:75
 msgid "Please read and accept the"
 msgstr "Bitte lesen und akzeptieren Sie die"
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:447
-#: templates/google_pay.php:45
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:577
+#: templates/google_pay.php:77
 msgid "Terms & Conditions"
 msgstr "AGB"
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:449
-#: templates/google_pay.php:34
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:579
+#: templates/google_pay.php:42
 msgid "Pay with Google Pay"
 msgstr "Mit Google Pay bezahlen"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:515
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:539
 msgid "Autopay logo on checkout"
 msgstr "Autopay-Logo auf der Bestellseite"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:517
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:541
 msgid "Pick the variant that contrasts with your checkout background: dark logo on light pages, light logo on dark pages."
 msgstr "Wählen Sie die Variante, die zum Hintergrund Ihrer Bestellseite passt: dunkles Logo bei hellem Hintergrund, helles Logo bei dunklem Hintergrund."
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:523
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:547
 msgid "Dark logo (light checkout background)"
 msgstr "Dunkles Logo (heller Hintergrund der Bestellseite)"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:525
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:549
 msgid "Light logo (dark checkout background)"
 msgstr "Helles Logo (dunkler Hintergrund der Bestellseite)"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:430
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:454
 msgid "Google Pay payment type"
 msgstr "Google Pay Zahlungsart"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:436
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:460
 msgid "redirect to Google Pay payment"
 msgstr "zur Google Pay-Zahlung weiterleiten"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:438
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:462
 msgid "pay with Google Pay directly on your store"
 msgstr "direkt im Shop mit Google Pay bezahlen"
 
@@ -1178,63 +1185,63 @@ msgstr "https://autopay.eu/products/data/ads"
 msgid "https://developers.autopay.pl/kontakt?utm_campaign=help&utm_source=woocommerce_panel&utm_medium=text_link"
 msgstr "https://developers.autopay.pl/kontakt?utm_campaign=help&utm_source=woocommerce_panel&utm_medium=text_link"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:257
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:415
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:444
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:501
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:705
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:281
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:439
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:468
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:525
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:729
 msgid "https://developers.autopay.pl/en/online/plugins/woocomerce#692d97171d07c"
 msgstr "https://developers.autopay.pl/en/online/plugins/woocomerce#692d97171d07c"
 
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:302
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:325
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:346
-#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:367
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:326
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:349
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:370
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:391
 msgid "https://developers.autopay.pl/en/online/portal-autopay-en"
 msgstr "https://developers.autopay.pl/en/online/portal-autopay-en"
 
-#: src/Gateway/Blue_Media_Gateway.php:1035
+#: src/Gateway/Blue_Media_Gateway.php:1115
 msgid "Payment methods are currently unavailable. Please try again later."
 msgstr "Zahlungsmethoden sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut."
 
-#: src/Gateway/Blue_Media_Gateway.php:1422
-#: src/Gateway/Blue_Media_Gateway.php:1503
-#: src/Gateway/Blue_Media_Gateway.php:1991
-#: src/Gateway/Blue_Media_Gateway.php:2043
-#: src/Gateway/Blue_Media_Gateway.php:2078
-#: src/Gateway/Blue_Media_Gateway.php:2084
-#: src/Gateway/Blue_Media_Gateway.php:2096
-#: src/Gateway/Blue_Media_Gateway.php:2247
-#: src/Gateway/Blue_Media_Gateway.php:2266
+#: src/Gateway/Blue_Media_Gateway.php:1567
+#: src/Gateway/Blue_Media_Gateway.php:1648
+#: src/Gateway/Blue_Media_Gateway.php:2158
+#: src/Gateway/Blue_Media_Gateway.php:2210
+#: src/Gateway/Blue_Media_Gateway.php:2259
+#: src/Gateway/Blue_Media_Gateway.php:2265
+#: src/Gateway/Blue_Media_Gateway.php:2277
+#: src/Gateway/Blue_Media_Gateway.php:2445
+#: src/Gateway/Blue_Media_Gateway.php:2464
 msgid "Card payment could not be started. Please try again."
 msgstr "Die Kartenzahlung konnte nicht gestartet werden. Bitte versuchen Sie es erneut."
 
-#: src/Gateway/Blue_Media_Gateway.php:1517
+#: src/Gateway/Blue_Media_Gateway.php:1662
 msgid "Google Pay is unavailable because the store checkout does not require acceptance of the terms and conditions."
 msgstr "Google Pay ist nicht verfügbar, da der Checkout des Shops keine Zustimmung zu den Allgemeinen Geschäftsbedingungen erfordert."
 
-#: src/Gateway/Blue_Media_Gateway.php:1889
+#: src/Gateway/Blue_Media_Gateway.php:2056
 msgid "Autopay: Google Pay payment process started for order ID:"
 msgstr "Autopay: Google Pay-Zahlungsvorgang gestartet für Bestell-ID:"
 
 #. translators: %s: remote error message.
-#: src/Gateway/Blue_Media_Gateway.php:2216
+#: src/Gateway/Blue_Media_Gateway.php:2414
 #, php-format
 msgid "Card pretransaction request failed: %s"
 msgstr "Anfrage zur Kartenvortransaktion fehlgeschlagen: %s"
 
 #. translators: %s: rejection reason from payment gateway.
-#: src/Gateway/Blue_Media_Gateway.php:2231
+#: src/Gateway/Blue_Media_Gateway.php:2429
 #, php-format
 msgid "Card payment was rejected: %s"
 msgstr "Die Kartenzahlung wurde abgelehnt: %s"
 
-#: src/Gateway/Blue_Media_Gateway.php:2073
-#: src/Gateway/Blue_Media_Gateway.php:2238
+#: src/Gateway/Blue_Media_Gateway.php:2254
+#: src/Gateway/Blue_Media_Gateway.php:2436
 msgid "Card payment was rejected. Please try again."
 msgstr "Die Kartenzahlung wurde abgelehnt. Bitte versuchen Sie es erneut."
 
-#: src/Gateway/Blue_Media_Gateway.php:2279
+#: src/Gateway/Blue_Media_Gateway.php:2477
 msgid "Autopay: Card payment process started for order ID:"
 msgstr "Autopay: Kartenzahlungsvorgang gestartet für Bestell-ID:"
 
@@ -1308,120 +1315,180 @@ msgstr "Automatische Kartenzahlungen für neue Abonnementkäufe anbieten"
 msgid "Controls only whether automatic card payments are offered for NEW subscription purchases. Already-active subscriptions keep renewing, being checked, and can be deactivated regardless of this setting."
 msgstr "Steuert nur, ob automatische Kartenzahlungen für NEUE Abonnementkäufe angeboten werden. Bereits aktive Abonnements werden weiterhin verlängert und überprüft und können unabhängig von dieser Einstellung deaktiviert werden."
 
-#: src/Gateway/Blue_Media_Gateway.php:972
+#: src/Gateway/Blue_Media_Gateway.php:1041
 msgid "This payment will be made with your saved payment method — clicking \"Pay\" will charge it."
 msgstr "Diese Zahlung wird mit Ihrer gespeicherten Zahlungsmethode durchgeführt - durch Klicken auf \"Bezahlen\" wird diese belastet."
 
-#: src/Gateway/Blue_Media_Gateway.php:1194
-msgid "This subscription can only be paid with the recurring card payment method."
-msgstr "Dieses Abonnement kann nur mit der Zahlungsmethode für wiederkehrende Kartenzahlungen bezahlt werden."
-
-#: src/Gateway/Blue_Media_Gateway.php:1218
+#: src/Gateway/Blue_Media_Gateway.php:1345
 msgid "The selected payment channel is not available for this order."
 msgstr "Der ausgewählte Zahlungskanal ist für diese Bestellung nicht verfügbar."
 
-#: src/Gateway/Blue_Media_Gateway.php:1252
+#: src/Gateway/Blue_Media_Gateway.php:1396
 msgid "Payment conditions for this order have changed. Please refresh the page and try again."
 msgstr "Die Zahlungsbedingungen für diese Bestellung haben sich geändert. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
 
-#: src/Gateway/Blue_Media_Gateway.php:1271
-#: src/Gateway/Blue_Media_Gateway.php:2426
+#: src/Gateway/Blue_Media_Gateway.php:1415
+#: src/Gateway/Blue_Media_Gateway.php:2945
 #: src/Gateway/Recurring/Manual_Renewal_Payment_Handler.php:246
 msgid "Payment could not be started. Please try again."
 msgstr "Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es erneut."
 
-#: src/Gateway/Blue_Media_Gateway.php:1293
+#: src/Gateway/Blue_Media_Gateway.php:1437
 #: src/Gateway/Recurring/Manual_Renewal_Payment_Handler.php:224
 msgid "Payment for this order is already being processed. Please try again shortly."
 msgstr "Die Zahlung für diese Bestellung wird bereits verarbeitet. Bitte versuchen Sie es in Kürze erneut."
 
-#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:43
-msgid "Autopay recurring"
-msgstr "Autopay - wiederkehrende Zahlungen"
-
-#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:48
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:137
 msgid "Current attempt"
 msgstr "Aktueller Versuch"
 
 #. translators: %s: machine-readable reason the outcome could not be determined.
-#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:64
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:164
 #, php-format
 msgid "Blocked — requires manual review (reason: %s)."
 msgstr "Blockiert - manuelle Prüfung erforderlich (Grund: %s)."
 
-#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:70
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:174
 msgid "Blocked — an attempt is currently in progress."
 msgstr "Blockiert - derzeit läuft bereits ein Versuch."
 
-#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:84
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:187
 msgid "Last attempt (diagnostic only, not authoritative)"
 msgstr "Letzter Versuch (nur zur Diagnose, nicht maßgeblich)"
 
-#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:98
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:124
 msgid "No recurring attempt recorded for this order."
 msgstr "Für diese Bestellung wurde kein Versuch einer wiederkehrenden Zahlung aufgezeichnet."
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:45
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:139
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:189
+msgid "Attempt number"
+msgstr "Versuchsnummer"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:140
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:191
+msgid "Status"
+msgstr "Status"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:142
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:195
+msgid "Source"
+msgstr "Quelle"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:146
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:199
+msgid "Gateway OrderID"
+msgstr "OrderID im Gateway"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:150
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:203
+msgid "Autopay transaction ID"
+msgstr "Autopay-Transaktions-ID"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:153
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:206
+msgid "Reason"
+msgstr "Grund"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:155
+msgid "Started"
+msgstr "Begonnen"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:208
+msgid "Resolved"
+msgstr "Abgeschlossen"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:239
+msgid "Started — not sent to Autopay yet"
+msgstr "Begonnen - noch nicht an Autopay gesendet"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:241
+msgid "Sent — awaiting Autopay confirmation"
+msgstr "Gesendet - wartet auf Bestätigung von Autopay"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:243
+msgid "Success"
+msgstr "Erfolg"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:245
+msgid "Failure"
+msgstr "Fehlgeschlagen"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:247
+msgid "Undetermined — requires manual review"
+msgstr "Unbestimmt - manuelle Prüfung erforderlich"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:266
+msgid "automatic renewal charge"
+msgstr "automatische Verlängerungsbelastung"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:268
+msgid "manual charge on the saved instrument"
+msgstr "manuelle Belastung des gespeicherten Zahlungsmittels"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:270
+msgid "one-off repayment by the customer"
+msgstr "einmalige Nachzahlung durch den Kunden"
+
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:86
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:46
 msgid "Autopay — recurring"
 msgstr "Autopay - wiederkehrende Zahlungen"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:71
+#: src/Gateway/Recurring/Admin/Renewal_Order_Diagnostics_Panel.php:103
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:72
 msgid "No diagnostic data available."
 msgstr "Keine Diagnosedaten verfügbar."
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:80
-msgid "No recurring card instrument was ever linked to this subscription."
-msgstr "Mit diesem Abonnement wurde nie ein Karteninstrument für wiederkehrende Zahlungen verknüpft."
-
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:87
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:119
 msgid "Instrument status"
 msgstr "Instrumentstatus"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:88
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:120
 msgid "active"
 msgstr "aktiv"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:88
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:120
 msgid "inactive"
 msgstr "inaktiv"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:95
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:127
 msgid "Deactivation reason"
 msgstr "Grund der Deaktivierung"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:98
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:130
 msgid "External deactivation confirmed"
 msgstr "Externe Deaktivierung bestätigt"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:99
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:131
 msgid "yes"
 msgstr "ja"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:99
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:131
 msgid "no"
 msgstr "nein"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:105
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:137
 msgid "ClientHash"
 msgstr "ClientHash"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:106
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:138
 msgid "Channel"
 msgstr "Kanal"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:107
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:139
 msgid "Currency"
 msgstr "Währung"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:108
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:140
 msgid "ServiceID"
 msgstr "ServiceID"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:109
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:141
 msgid "Environment"
 msgstr "Umgebung"
 
-#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:112
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:144
 msgid "A local FS pause is not yet confirmed applied — a retry is scheduled."
 msgstr "Die lokale FS-Pause wurde noch nicht als angewendet bestätigt - ein erneuter Versuch ist geplant."
 
@@ -1444,7 +1511,7 @@ msgid "Autopay recurring: charge outcome could not be determined and requires ma
 msgstr "Autopay - wiederkehrende Zahlung: Das Ergebnis der Belastung konnte nicht ermittelt werden und erfordert eine manuelle Prüfung (Grund: %s)."
 
 #. translators: %s: machine-readable deactivation reason.
-#: src/Gateway/Recurring/Recurring_Subscription_Store.php:285
+#: src/Gateway/Recurring/Recurring_Subscription_Store.php:315
 #, php-format
 msgid "Autopay recurring card link deactivated locally (reason: %s)."
 msgstr "Die Autopay-Verknüpfung für wiederkehrende Kartenzahlungen wurde lokal deaktiviert (Grund: %s)."
@@ -1457,15 +1524,15 @@ msgstr "Autopay: Das Instrument für wiederkehrende Zahlungen bleibt extern akti
 msgid "Autopay: instrument recurring stał się współdzielony przed ponowieniem — zewnętrzna dezaktywacja porzucona."
 msgstr "Autopay: Das Instrument für wiederkehrende Zahlungen wurde vor dem erneuten Versuch gemeinsam genutzt - die externe Deaktivierung wurde abgebrochen."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:343
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:443
 msgid "Recurring-aware Autopay payment channel list for the current cart."
 msgstr "Liste der Autopay-Zahlungskanäle für den aktuellen Warenkorb unter Berücksichtigung wiederkehrender Zahlungen."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:349
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:449
 msgid "Whether Autopay cannot process the current cart in its present shape."
 msgstr "Gibt an, ob Autopay den aktuellen Warenkorb in seiner derzeitigen Form nicht verarbeiten kann."
 
-#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:355
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:455
 msgid "Message to display when recurring_blocked is true."
 msgstr "Nachricht, die angezeigt wird, wenn recurring_blocked auf true gesetzt ist."
 
@@ -1488,37 +1555,167 @@ msgid "Autopay: external recurring instrument deactivation NOT CONFIRMED (%s) - 
 msgstr "Autopay: Externe Deaktivierung des Instruments für wiederkehrende Zahlungen NICHT BESTÄTIGT (%s) - manuelle Überprüfung erforderlich."
 
 #: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:228
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:252
 msgid "Inactive: the Flexible Subscriptions plugin is not active. This setting has no effect until it is installed and active."
 msgstr "Inaktiv: Das Plugin Flexible Subscriptions ist nicht aktiv. Diese Einstellung hat keine Wirkung, bis das Plugin installiert und aktiviert wurde."
 
-#: src/Gateway/Blue_Media_Gateway.php:1182
-msgid "This order cannot be paid yet: this subscription is not eligible for automatic card payments in this store (e.g. more than one subscription in the order, a zero-amount first payment, or the recurring card channel not being configured for this currency). Please contact the store."
-msgstr "Diese Bestellung kann derzeit nicht bezahlt werden: Dieses Abonnement ist in diesem Shop nicht für automatische Kartenzahlungen geeignet (z. B. weil die Bestellung mehr als ein Abonnement enthält, die erste Zahlung einen Betrag von null hat oder der Kanal für wiederkehrende Kartenzahlungen für diese Währung nicht eingerichtet ist). Bitte kontaktieren Sie den Shop."
-
-#: src/Gateway/Blue_Media_Gateway.php:2114
+#: src/Gateway/Blue_Media_Gateway.php:2295
 msgid "Autopay: recurring card (1503) pretransaction started for order ID:"
 msgstr "Autopay: Vortransaktion für wiederkehrende Kartenzahlungen (1503) gestartet für Bestellung mit ID:"
 
-#: src/Gateway/Recurring/Recurring_Context.php:530
-msgid "Autopay is not available for this specific order with the current store configuration (e.g. more than one subscription, a zero-amount first payment, or the recurring card channel not being configured for this currency). Please choose a different payment method, or contact the store."
-msgstr "Autopay ist bei der aktuellen Shop-Konfiguration für diese Bestellung nicht verfügbar (z. B. weil die Bestellung mehr als ein Abonnement enthält, die erste Zahlung einen Betrag von null hat oder der Kanal für wiederkehrende Kartenzahlungen für diese Währung nicht eingerichtet ist). Bitte wählen Sie eine andere Zahlungsmethode oder kontaktieren Sie den Shop."
-
-#: src/Gateway/Recurring/Renewal_Failed_Order_Email_Cta.php:141
+#: src/Gateway/Recurring/Renewal_Failed_Order_Email_Cta.php:137
 msgid "You can pay for this renewal directly using the link below:"
 msgstr "Sie können diese Verlängerung direkt über den folgenden Link bezahlen:"
 
-#: src/Gateway/Recurring/Renewal_Failed_Order_Email_Cta.php:150
+#: src/Gateway/Recurring/Renewal_Failed_Order_Email_Cta.php:146
 msgid "Pay for this renewal now"
 msgstr "Diese Verlängerung jetzt bezahlen"
 
 #: src/Gateway/ITN_Webhook_Handler.php:128
 msgid "Internal error"
-msgstr "Ein interner Fehler ist aufgetreten"
+msgstr "Interner Fehler"
 
-#: src/Gateway/Blue_Media_Gateway.php:620
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:235
+msgid "Recurring BLIK payments for subscriptions"
+msgstr "Wiederkehrende BLIK-Zahlungen für Abonnements"
+
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:237
+msgid "Offer automatic BLIK payments for new subscription purchases"
+msgstr "Automatische BLIK-Zahlungen beim Abschluss neuer Abonnements anbieten"
+
+#: src/Domain/Service/Settings/WC_Form_Fields_Integration.php:246
+msgid "Controls only whether automatic BLIK payments are offered for NEW subscription purchases. Already-active subscriptions keep renewing, being checked, and can be deactivated regardless of this setting."
+msgstr "Legt ausschließlich fest, ob automatische BLIK-Zahlungen beim Abschluss NEUER Abonnements angeboten werden. Bereits aktive Abonnements werden unabhängig von dieser Einstellung weiterhin verlängert und überprüft und können deaktiviert werden."
+
+#: src/Gateway/Blue_Media_Gateway.php:1321
+msgid "This subscription can only be paid with a recurring payment method enabled for this order."
+msgstr "Dieses Abonnement kann nur mit einer für diese Bestellung aktivierten wiederkehrenden Zahlungsmethode bezahlt werden."
+
+#: src/Gateway/Blue_Media_Gateway.php:1362
+msgid "This order cannot be paid yet: this subscription is not eligible for recurring payments in this store (e.g. more than one subscription in the order, a subscription with no chargeable future renewal, or no recurring payment channel configured for this currency). Please contact the store."
+msgstr "Diese Bestellung kann derzeit nicht bezahlt werden: Für dieses Abonnement sind in diesem Shop keine wiederkehrenden Zahlungen möglich (z. B. weil die Bestellung mehr als ein Abonnement enthält, das Abonnement keine kostenpflichtige Folgeabrechnung hat oder für diese Währung kein Kanal für wiederkehrende Zahlungen konfiguriert ist). Bitte kontaktieren Sie den Shop."
+
+#: src/Gateway/Blue_Media_Gateway.php:2748
+msgid "Autopay: BLIK Recurring activation process started for order ID:"
+msgstr "Autopay: Aktivierung von BLIK Recurring gestartet für Bestell-ID:"
+
+#. translators: %s: Przedtransakcja outcome that triggered the fallback.
+#: src/Gateway/Blue_Media_Gateway.php:2829
+#, php-format
+msgid "Autopay: BLIK Recurring activation failed (%s) -- continuing as a one-off BLIK payment. Automatic renewal is not available for this subscription."
+msgstr "Autopay: Aktivierung von BLIK Recurring fehlgeschlagen (%s) -- Fortsetzung als einmalige BLIK-Zahlung. Für dieses Abonnement ist keine automatische Verlängerung verfügbar."
+
+#: src/Gateway/Blue_Media_Gateway.php:2840
+msgid "We were unable to set up automatic renewal for this subscription, so this payment was processed as a one-time BLIK payment instead. You will need to pay manually for future renewals -- we will email you a secure payment link ahead of each one."
+msgstr "Wir konnten die automatische Verlängerung für dieses Abonnement nicht einrichten. Daher wurde diese Zahlung als einmalige BLIK-Zahlung abgewickelt. Künftige Verlängerungen müssen Sie manuell bezahlen -- wir senden Ihnen vor jeder Verlängerung einen sicheren Zahlungslink per E-Mail."
+
+#: src/Gateway/Blue_Media_Gateway.php:2863
+msgid "Your bank does not support recurring BLIK payments. Please choose a different payment method."
+msgstr "Ihre Bank unterstützt keine wiederkehrenden BLIK-Zahlungen. Bitte wählen Sie eine andere Zahlungsmethode."
+
+#: src/Gateway/Blue_Media_Gateway.php:2866
+msgid "The BLIK code you provided is invalid. Please check the code in your banking app and try again."
+msgstr "Der eingegebene BLIK-Code ist ungültig. Bitte überprüfen Sie den Code in Ihrer Banking-App und versuchen Sie es erneut."
+
+#: src/Gateway/Blue_Media_Gateway.php:2869
+msgid "The BLIK code has expired. Please generate a new code in your banking app and try again."
+msgstr "Der BLIK-Code ist abgelaufen. Bitte generieren Sie einen neuen Code in Ihrer Banking-App und versuchen Sie es erneut."
+
+#: src/Gateway/Blue_Media_Gateway.php:2872
+msgid "This BLIK code has already been used. Please generate a new code in your banking app and try again."
+msgstr "Dieser BLIK-Code wurde bereits verwendet. Bitte generieren Sie einen neuen Code in Ihrer Banking-App und versuchen Sie es erneut."
+
+#: src/Gateway/Blue_Media_Gateway.php:2875
+msgid "BLIK payment was rejected. Please try again."
+msgstr "Die BLIK-Zahlung wurde abgelehnt. Bitte versuchen Sie es erneut."
+
+#: src/Gateway/Blue_Media_Gateway.php:2892
+msgid "You can enable recurring BLIK payments for this merchant — future payments will be charged automatically from your account."
+msgstr "Sie können wiederkehrende BLIK-Zahlungen für diesen Händler aktivieren — künftige Zahlungen werden automatisch von Ihrem Konto abgebucht."
+
+#: src/Gateway/Blue_Media_Gateway.php:2903
+msgid "Available at:"
+msgstr "Verfügbar bei:"
+
+#: src/Gateway/Recurring/Recurring_Context.php:571
+msgid "Autopay is not available for this specific order with the current store configuration (e.g. more than one subscription, a subscription with no chargeable future renewal, or no recurring payment channel configured for this currency). Please choose a different payment method, or contact the store."
+msgstr "Autopay ist mit der aktuellen Shop-Konfiguration für diese Bestellung nicht verfügbar (z. B. weil sie mehr als ein Abonnement enthält, das Abonnement keine kostenpflichtige Folgeabrechnung hat oder für diese Währung kein Kanal für wiederkehrende Zahlungen konfiguriert ist). Bitte wählen Sie eine andere Zahlungsmethode oder kontaktieren Sie den Shop."
+
+#: src/Gateway/Blue_Media_Gateway.php:631
 msgid "This payment cannot be completed: its currency is not supported by the Autopay payment gateway. Please contact the store."
-msgstr "Diese Zahlung kann nicht abgeschlossen werden: Die Währung dieser Zahlung wird vom Autopay-Zahlungsgateway nicht unterstützt. Bitte den Shop kontaktieren."
+msgstr "Diese Zahlung kann nicht abgeschlossen werden: Die Währung der Zahlung wird vom Autopay-Zahlungs-Gateway nicht unterstützt. Bitte wenden Sie sich an den Shop."
 
-#: src/Gateway/Blue_Media_Gateway.php:641
+#: src/Gateway/Blue_Media_Gateway.php:652
 msgid "This payment cannot be completed: the Autopay payment gateway is not configured for this currency. Please contact the store."
-msgstr "Diese Zahlung kann nicht abgeschlossen werden: Das Autopay-Zahlungsgateway ist für diese Währung nicht konfiguriert. Bitte den Shop kontaktieren."
+msgstr "Diese Zahlung kann nicht abgeschlossen werden: Das Autopay-Zahlungs-Gateway ist für diese Währung nicht konfiguriert. Bitte wenden Sie sich an den Shop."
+
+#. translators: %s: technical reason the activation never completed.
+#: src/Gateway/Recurring/Activation_Watchdog_Job.php:251
+#, php-format
+msgid "Autopay: BLIK Recurring activation failed (%s) -- the payment was collected, but no recurring mandate was ever registered. Automatic renewal is not available for this subscription."
+msgstr "Autopay: Aktivierung von BLIK Recurring fehlgeschlagen (%s) -- die Zahlung wurde eingezogen, es wurde jedoch kein Mandat für wiederkehrende Zahlungen registriert. Für dieses Abonnement ist keine automatische Verlängerung verfügbar."
+
+#: src/Gateway/Recurring/Activation_Watchdog_Job.php:262
+msgid "We were unable to set up automatic renewal for this subscription. Your payment went through, but future renewals will need to be paid manually -- we will email you a secure payment link ahead of each one."
+msgstr "Wir konnten die automatische Verlängerung für dieses Abonnement nicht einrichten. Ihre Zahlung war erfolgreich, künftige Verlängerungen müssen jedoch manuell bezahlt werden -- wir senden Ihnen vor jeder Verlängerung einen sicheren Zahlungslink per E-Mail."
+
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:100
+msgid "Automatic renewal is not available."
+msgstr "Automatische Verlängerung ist nicht verfügbar."
+
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:101
+msgid "The recurring mandate was never established for this subscription, so no automatic charge can be made. The customer has been told that each renewal needs paying manually."
+msgstr "Für dieses Abonnement wurde nie ein Mandat für wiederkehrende Zahlungen eingerichtet, daher ist keine automatische Abbuchung möglich. Der Kunde wurde darüber informiert, dass jede Verlängerung manuell bezahlt werden muss."
+
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:112
+msgid "No recurring payment mandate has ever been linked to this subscription."
+msgstr "Mit diesem Abonnement wurde nie ein Mandat für wiederkehrende Zahlungen verknüpft."
+
+#: src/Gateway/Rendering/Channel_Item_Renderer.php:113
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:595
+msgid "After selecting BLIK, enter the 6-digit code in the field below."
+msgstr "Gib nach der Auswahl von BLIK den 6-stelligen Code in das Feld unten ein."
+
+#: src/Gateway/Rendering/Channel_Item_Renderer.php:115
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:597
+msgid "After selecting Google Pay, continue to the Google Pay button below to pay."
+msgstr "Gehe nach der Auswahl von Google Pay zum Google-Pay-Button unten, um zu bezahlen."
+
+#: src/Gateway/Rendering/Channel_Item_Renderer.php:117
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:599
+msgid "After selecting card payment, fill in your card details in the form below."
+msgstr "Fülle nach der Auswahl der Kartenzahlung die Kartendaten im Formular unten aus."
+
+#: src/Gateway/Rendering/Channel_Item_Renderer.php:154
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:601
+msgid "After selecting bank transfer, choose your bank from the list below."
+msgstr "Wähle nach der Auswahl der Online-Überweisung deine Bank aus der Liste unten aus."
+
+#: src/Gateway/Rendering/Channel_List_Renderer.php:71
+#: src/Integration/Woocommerce_Blocks/WC_Gateway_Autopay_Blocks_Support.php:567
+msgid "Payment channel"
+msgstr "Zahlungskanal"
+
+#: src/Gateway/Recurring/Admin/Subscription_Diagnostics_Metabox.php:107
+msgid "Mandate activation was accepted and is still awaiting confirmation from Autopay."
+msgstr "Die Aktivierung des Mandats wurde angenommen und wartet noch auf die Bestätigung durch Autopay."
+
+#: src/Gateway/Recurring/Renewal_Payment_Handler.php:94
+msgid "Automatic renewal is not available for this subscription, so this renewal could not be charged automatically. The customer has been sent a payment link to pay for it manually."
+msgstr "Für dieses Abonnement ist keine automatische Verlängerung verfügbar, daher konnte diese Verlängerung nicht automatisch abgebucht werden. Der Kunde hat einen Zahlungslink erhalten, um sie manuell zu bezahlen."
+
+#: src/Domain/Service/Custom_Styles/Custom_Css_Disabled_Notice.php:130
+msgid "Autopay – Custom CSS has been disabled"
+msgstr "Autopay – eigenes CSS wurde deaktiviert"
+
+#: src/Domain/Service/Custom_Styles/Custom_Css_Disabled_Notice.php:131
+msgid "Due to changes in the layout and structure of the payment methods list, your existing custom CSS may cause display issues at checkout."
+msgstr "Aufgrund von Änderungen an Layout und Struktur der Zahlungsmethodenliste kann dein bisheriges eigenes CSS zu Darstellungsfehlern im Checkout führen."
+
+#: src/Domain/Service/Custom_Styles/Custom_Css_Disabled_Notice.php:132
+msgid "Your custom CSS has been preserved. Please review its compatibility with the updated checkout before re-enabling it."
+msgstr "Dein eigenes CSS wurde beibehalten. Bitte prüfe seine Kompatibilität mit dem aktualisierten Checkout, bevor du es wieder aktivierst."
+
+#: src/Domain/Service/Custom_Styles/Custom_Css_Disabled_Notice.php:134
+msgid "Review your CSS"
+msgstr "CSS prüfen"

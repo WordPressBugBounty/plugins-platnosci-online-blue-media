@@ -4,285 +4,224 @@
   -o-object-fit: contain;
      object-fit: contain;
 }
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  -moz-column-gap: 8px;
+       column-gap: 8px;
+}
 #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia img {
   float: unset !important;
   max-height: unset !important;
   box-sizing: border-box;
 }
 #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > input {
-  vertical-align: middle;
+  flex: 0 0 auto;
+  margin-top: 5px;
 }
 #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > label {
-  display: inline-flex;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  -moz-column-gap: 10px;
+       column-gap: 10px;
+  row-gap: 4px;
+  font-weight: 600;
 }
 #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > label > img {
-  margin-left: 15px;
+  grid-column: 2;
+  grid-row: 1;
+  margin-left: 0;
+  width: auto;
+  max-width: 94px;
+  height: 24px;
+  -o-object-fit: contain;
+     object-fit: contain;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > label .atp-gateway__summary {
+  grid-column: 1/-1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > label .atp-gateway__summary-text {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 0.85em;
+  font-weight: 400;
+  color: #393939;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > label .atp-gateway__summary-logos {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > label .atp-gateway__badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 1px solid #E1E1E1;
+  border-radius: 50%;
+  background: #fff;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > label .atp-gateway__badge img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  -o-object-fit: cover !important;
+     object-fit: cover !important;
+  -o-object-position: center !important;
+     object-position: center !important;
+}
+@media only screen and (max-width: 480px) {
+  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > label .atp-gateway__badge {
+    width: 28px;
+    height: 28px;
+  }
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia {
+  flex-basis: 100%;
 }
 #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs {
   padding: 0;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods {
-  display: grid;
-  grid-template-areas: "blik" "carts" "pbl" "wallets" "fr" "installment";
-  grid-template-rows: auto;
-  grid-auto-columns: auto;
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div {
-  margin: 8px 0;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li {
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel {
+  display: flex;
+  flex-direction: column;
   justify-content: flex-start;
+  margin-bottom: 6px;
+  padding: 0 16px;
+  border: 1px solid #E1E1E1 !important;
+  background: #fff;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel:last-child {
   margin-bottom: 0;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul {
-  margin-left: 0;
-  width: 100%;
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel--selected {
+  border: 1px solid #2A90F6 !important;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item {
-  border: 1px solid transparent !important;
-  justify-content: flex-start;
-  margin-bottom: 0;
-  padding: 5px;
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel--selected > .atp-channel__detail {
+  display: block;
+  margin-top: 5px;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item.selected, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item.bm-selected-group, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item.selected, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item.bm-selected-group {
-  border: 1px solid #87ca8d !important;
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel--selected > .atp-channel__detail:empty {
+  display: none;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item > label, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item > label {
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__label {
   display: flex;
   align-items: center;
-  -moz-column-gap: 5px;
-       column-gap: 5px;
+  -moz-column-gap: 10px;
+       column-gap: 10px;
   cursor: pointer;
   font-size: 0.9em;
   text-indent: initial;
-  min-height: 100px;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
 }
-@media only screen and (max-width: 375px) {
-  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item > label, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item > label {
-    min-height: 75px;
-  }
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item > label > input[type=radio], #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item > label > input[type=radio] {
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__radio {
   cursor: pointer;
   margin-left: 0;
   max-width: 1.5em;
+  flex: 0 0 auto;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item > label .bm-payment-channel-method-logo,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item > label .bm-payment-channel-group-method-logo, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item > label .bm-payment-channel-method-logo,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item > label .bm-payment-channel-group-method-logo {
-  display: initial;
-  height: unset;
-  max-width: 90px;
-  width: 100%;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item > label .bm-payment-channel-method-name,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item > label .bm-payment-channel-group-method-name, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item > label .bm-payment-channel-method-name,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item > label .bm-payment-channel-group-method-name {
-  word-wrap: break-word;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item > span.bm-payment-channel-method-desc, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-group-item > span.bm-payment-channel-method-desc {
-  display: none;
-  font-size: 0.9em;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item.selected {
-  flex-direction: column;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item.selected span {
-  text-align: start;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div > li > ul li.bm-payment-channel-item.selected > span.bm-payment-channel-method-desc {
-  display: initial;
-  margin-top: 5px;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik {
-  grid-area: blik;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-overlay {
-  display: none;
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 9999;
-  background-color: rgb(255, 255, 255);
-  border: #CCC5C5 1px solid;
-  border-radius: 10px;
-  box-shadow: 5px 5px 10px;
-  color: #CCC5C5;
-  font-size: 33px;
-  padding: 1.3em;
-  height: -moz-max-content;
-  height: max-content;
-  max-width: 600px;
-  width: 80vw;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-overlay p {
-  text-align: center;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-overlay p::after {
-  content: "";
-  display: block;
-  background-image: url("https://platnosci.bm.pl/pomoc/grafika/509.gif");
-  background-size: cover;
-  background-position: center center;
-  margin: 10px auto 0;
-  height: 55px;
-  width: 123px;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-overlay p span {
-  display: inline-block;
-  text-align: center !important;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-overlay p span.bm-blik-overlay-status {
-  font-weight: bold;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-overlay p span.bm-blik-overlay-status--success {
-  color: #0e7b17;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-overlay p span.bm-blik-overlay-status--process {
-  color: #CCC5C5;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-overlay p span.bm-blik-overlay-status--error {
-  color: #A7301F;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-code-wrapper > * {
-  display: block;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-blik .bm-blik-code-wrapper input {
-  margin-right: 0;
-  width: 100%;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta {
-  grid-area: carts;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-portfel-elektroniczny, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-przelew-internetowy, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-apple_pay, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-google_pay {
-  grid-area: wallets;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-pbl {
-  grid-area: pbl;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-raty-online {
-  grid-area: installment;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-szybki-przelew {
-  grid-area: fr;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-apple-pay {
-  display: none;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper {
-  display: none;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper.active {
-  display: flex;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper > li {
-  display: block;
-  position: relative;
-  width: auto;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper > li > label {
-  display: block;
-  margin: 0;
-  min-height: unset;
-}
-@media only screen and (max-width: 375px) {
-  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper > li > label {
-    min-height: unset;
-  }
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper > li > label > input[type=radio] {
-  display: block !important;
-  height: 100%;
-  width: 100%;
-  margin-right: 0;
-  position: absolute;
-  top: 0;
-  left: 0;
-  opacity: 0;
-  z-index: 2;
-}
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper > li > label .bm-payment-channel-method-logo {
-  width: 65px;
-  height: 65px;
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__brand {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 52px;
   -o-object-fit: contain;
      object-fit: contain;
-  margin-left: auto;
-  margin-right: auto;
-  min-height: unset;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper > li > label > p {
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__name {
+  flex: 1 1 auto;
+  font-weight: 400;
+  word-wrap: break-word;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail {
   display: none;
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 0 6px 14px;
 }
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-expandable .bm-group-expandable-wrapper > li > span.bm-payment-channel-method-desc {
-  margin-top: 0 !important;
-}
-
-/*
- * Make classic card channel row match Checkout Block payment row look.
- */
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item {
-  border: 1px solid #f1f1f1 !important;
-  margin-top: 15px;
-  padding: 16px !important;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item.selected,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item.selected {
-  border-color: #006ec7 !important;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label {
-  min-height: 82px !important;
-  -moz-column-gap: 0;
-       column-gap: 0;
-  font-size: 1em;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label > input[type=radio],
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label > input[type=radio] {
-  display: none !important;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label .bm-payment-channel-method-logo,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label .bm-payment-channel-method-logo {
-  width: 50px !important;
-  max-width: 50px !important;
-  padding-right: 25px;
-  background-color: transparent !important;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label .bm-payment-channel-method-name,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label .bm-payment-channel-method-name {
-  margin: 0;
-  font-size: 1em;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item.selected > span.bm-payment-channel-method-desc,
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item.selected > span.bm-payment-channel-method-desc {
-  margin-top: 10px !important;
-  font-size: 1em;
-}
-
 @media only screen and (max-width: 480px) {
-  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item,
-  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item {
-    padding: 12px !important;
-  }
-  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-karta-platnicza li.bm-payment-channel-item > label .bm-payment-channel-method-logo,
-  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div.bm-group-platnosc-karta li.bm-payment-channel-item > label .bm-payment-channel-method-logo {
-    width: 42px !important;
-    max-width: 42px !important;
-    padding-right: 16px;
+  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail {
+    font-size: 13px;
+    padding: 0 2px 12px;
   }
 }
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h1, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h2, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h3, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h4, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h5, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h6 {
+  margin: 0 0 4px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h1 {
+  font-size: 1.2em;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h2 {
+  font-size: 1.1em;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h3, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h4, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h5, #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail h6 {
+  font-size: 1em;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail p {
+  margin: 0 0 6px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-channel__detail p:last-child {
+  margin-bottom: 0;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-group__grid {
+  display: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-group__grid--expanded {
+  display: flex;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-bank {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 1px solid #E1E1E1;
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-bank img {
+  width: 100%;
+  height: 100%;
+  -o-object-fit: contain;
+     object-fit: contain;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper .atp-bank--selected {
+  border-color: #2A90F6;
+  box-shadow: 0 0 0 1px #2A90F6 inset;
+}
+
 /*
  * Classic checkout card widget styling aligned with Checkout Block card widget.
  */
@@ -297,9 +236,9 @@
   color: #555555;
 }
 #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .bm-card-widget__iframe-wrapper {
-  border: 1px solid #dcdcdc;
+  border: 1px solid #E1E1E1;
   border-radius: 4px;
-  padding: 0;
+  padding: 12px;
   background: #fff;
 }
 #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .bm-card-widget__iframe-wrapper iframe,
@@ -323,10 +262,163 @@
     font-size: 12px;
     margin-bottom: 8px;
   }
+  #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .bm-card-widget__iframe-wrapper {
+    padding: 10px;
+  }
   #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .bm-card-widget__iframe-wrapper iframe,
   #payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .bm-card-widget__iframe {
     min-height: 280px;
   }
+}
+
+/*
+ * BLIK-0 confirmation overlay + 6-digit boxed code field (AP-180-8).
+ */
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  background-color: rgb(255, 255, 255);
+  border: #767676 1px solid;
+  border-radius: 10px;
+  box-shadow: 5px 5px 10px;
+  color: #767676;
+  font-size: 33px;
+  padding: 1.3em;
+  height: -moz-max-content;
+  height: max-content;
+  max-width: 600px;
+  width: 80vw;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay.active {
+  display: block;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay p {
+  text-align: center;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay p::after {
+  content: "";
+  display: block;
+  background-image: url("https://platnosci.bm.pl/pomoc/grafika/509.gif");
+  background-size: cover;
+  background-position: center center;
+  margin: 10px auto 0;
+  height: 55px;
+  width: 123px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay p span {
+  display: inline-block;
+  text-align: center !important;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay p span.bm-blik-overlay-status {
+  font-weight: bold;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay p span.bm-blik-overlay-status--success {
+  color: #0e7b17;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay p span.bm-blik-overlay-status--process {
+  color: #767676;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-overlay p span.bm-blik-overlay-status--error {
+  color: #A7301F;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-code-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  -moz-column-gap: 16px;
+       column-gap: 16px;
+  row-gap: 8px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-code-text {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-code-text > label {
+  display: block;
+  margin: 0 0 2px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-code-hint {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #555555;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik .bluemedia-simple-status-box {
+  flex-basis: 100%;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-code-field {
+  --bm-blik-cell: 34px;
+  position: relative;
+  flex: 0 0 auto;
+  width: calc(var(--bm-blik-cell) * 6 + 24px);
+  height: 44px;
+  background: #F3F3F3;
+  border-radius: 4px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-code-field input {
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 0 10px calc(12px + (var(--bm-blik-cell) - 1ch) / 2);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: 20px/1.2 "Courier New", Courier, monospace;
+  letter-spacing: calc(var(--bm-blik-cell) - 1ch);
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-code-lines {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  pointer-events: none;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .bm-blik-code-lines span {
+  height: 1px;
+  margin: 0 6px;
+  background: #929292;
+}
+
+/*
+ * Classic checkout Google Pay styling (AP-180-8) -- moved out of the inline
+ * <style> block that used to live in templates/google_pay.php (CLAUDE.md: no
+ * style blocks in templates/components). Values unchanged, position within the
+ * channel row unchanged -- see AP-180-8.md for the still-open question about
+ * whether the button should move into the channel heading row.
+ */
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .atp-gpay-wrapper {
+  padding: 10px 0 4px;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .atp-gpay-subtitle {
+  margin: 14px 0 18px;
+  padding: 2px 0 0 2px;
+  font-size: 13px;
+  color: #555555;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .atp-gpay-terms-error {
+  margin-top: 10px;
+  font-size: 13px;
+  color: #c20000;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .atp-gpay-terms-error:empty {
+  margin-top: 0;
+}
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .atp-gpay-terms-error__strong {
+  font-weight: 600;
+}
+
+#payment .payment_methods li .atp-gpay-subtitle {
+  margin-bottom: 18px !important;
 }
 
 /* Redirect overlay */
@@ -358,32 +450,131 @@
   }
 }
 
-/* Compatibility with Astra theme - start */
+/*
+ * Compatibility with Astra theme - start.
+ * CHECKOUT-REWRITE CR-2b: the channel list no longer carries WooCommerce's
+ * shipping-method ID/classes at all (that reuse is exactly what this rewrite
+ * eliminates -- see docs/tasks/CHECKOUT-REWRITE/synthesis.md) -- only the
+ * functional effect (resetting the padding/margin Astra's own theme CSS forces
+ * onto this list) is carried forward, retargeted at the new .atp-channel class.
+ */
 body.theme-astra .woocommerce-checkout #payment .payment_method_bluemedia img {
   margin: 0;
 }
 body.theme-astra .payment_box.payment_method_bluemedia > .bm-payment-channels-wrapper {
   margin-left: 0;
 }
-body.theme-astra .woocommerce .woocommerce-checkout #payment ul.wc_payment_methods li.payment_method_bluemedia ul#shipping_method li {
-  padding-left: 0;
-}
-body.theme-astra .woocommerce .woocommerce-checkout #payment ul.wc_payment_methods li.payment_method_bluemedia ul#shipping_method li .bm-payment-channel-item,
-body.theme-astra .woocommerce .woocommerce-checkout #payment ul.wc_payment_methods li.payment_method_bluemedia ul#shipping_method li .bm-payment-channel-group-item {
-  padding: 5px;
+body.theme-astra .woocommerce .woocommerce-checkout #payment ul.wc_payment_methods li.payment_method_bluemedia .atp-channel-list .atp-channel {
+  padding: 0 16px;
 }
 
 /* Compatibility with Astra theme - end */
 /*
- * Keep classic checkout order consistent with admin drag-and-drop.
- * We intentionally disable hardcoded grid areas so DOM order wins.
+ * No custom .atp-channel:focus-within outline here. That compensating rule
+ * (added AP-180-1/AP-180-2, tuned in AP-180-8) only ever existed because the
+ * radio was made visually-hidden back then (invisible, so it had no native
+ * focus ring of its own) -- AP-180-7 later made the radio dot visible on every
+ * channel again, but nobody removed the now-redundant compensator. It doubled
+ * up with .atp-channel--selected's own border, reading as "too strong" once a
+ * channel was both selected and focused (live staging feedback, CR-7). The
+ * radio's native :focus-visible ring (browser default, never suppressed here)
+ * already satisfies WCAG 2.4.7 on its own.
  */
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods {
-  grid-template-areas: none !important;
-  grid-template-columns: 1fr !important;
-  grid-template-rows: none !important;
+#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia .atp-bank:focus-visible {
+  outline: 2px solid #2A90F6;
+  outline-offset: 2px;
 }
 
-#payment ul.wc_payment_methods > li.wc_payment_method.payment_method_bluemedia > .payment_box.payment_method_bluemedia .payment_box.payment_method_bacs > .bm-payment-channels-wrapper ul.woocommerce-shipping-methods > div {
-  grid-area: auto !important;
+/*
+ * Visually hidden but still announced by screen readers -- our own utility,
+ * not the theme's .screen-reader-text: that class is guaranteed on every
+ * wp-admin page (WP core ships it there) but NOT on the frontend, where it
+ * only exists if the active theme happens to define it. Used for the
+ * aria-describedby hint text on channels needing a further on-page action
+ * (BLIK code, card widget, Google Pay button, bank picker).
+ */
+.atp-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * BLIK Recurring (524) disclosure + "Available at:" bank-logo list. Markup comes
+ * from Blue_Media_Gateway::get_blik_recurring_description_html(), the single
+ * source shared with block checkout, and lands inside .atp-channel__detail.
+ *
+ * Without these the list renders as full-size raw <img> tags stacked vertically.
+ * Flat and !important-backed, but still scoped under #payment (classic checkout's
+ * payment-methods container; absent from block checkout's DOM) -- this stylesheet
+ * is enqueued unconditionally on every frontend page including the block checkout
+ * page (Plugin::enqueue_frontend_scripts() has no is_checkout() guard around the
+ * wp_enqueue_style() call), so an unscoped selector here would win (via
+ * !important) over block checkout's own correct, non-!important rule for these
+ * same classnames and silently change its logo size too.
+ *
+ * The description/label rules below were nested under the pre-CHECKOUT-REWRITE
+ * channel markup, which no longer exists -- they are re-homed here so both halves
+ * of this widget stay in one place.
+ */
+/*
+ * Sits below .bm-blik-code-wrapper as its sibling -- same position and same
+ * wrapper class as block checkout (DetailRendererRegistry's BlikDetail), so the
+ * recurring-only half of this widget is laid out identically on both surfaces.
+ */
+#payment .bm-blik-recurring-info {
+  margin-top: 8px !important;
+}
+
+#payment .bm-blik-recurring-description {
+  margin: 0 0 8px !important;
+  /* Same token as .bm-blik-code-hint above -- both BLIK channels' supporting text
+     must render identically, on both surfaces. */
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  color: #555555 !important;
+}
+
+#payment .bm-blik-recurring-banks {
+  margin: 0 0 4px !important;
+}
+
+#payment .bm-blik-recurring-banks-label {
+  display: block !important;
+  margin-bottom: 6px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #555555 !important;
+}
+
+#payment .bm-blik-recurring-banks-list {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+/*
+ * Logo size and spacing are BLIK's own requirement for the recurring channel, so
+ * this strip keeps its own sizing rather than inheriting anything from the shared
+ * BLIK styling above. 27px, not the 32px this file used to carry: that was the last
+ * value still differing between classic and block checkout.
+ */
+#payment .bm-blik-recurring-bank {
+  display: flex !important;
+  align-items: center !important;
+}
+#payment .bm-blik-recurring-bank img {
+  height: 27px !important;
+  width: auto !important;
+  max-width: 100% !important;
 }

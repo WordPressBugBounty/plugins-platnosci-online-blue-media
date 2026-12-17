@@ -48,6 +48,29 @@ class Recurring_Subscription_Store {
 	 */
 	private const META_FS_SYNC_PENDING = '_autopay_recurring_fs_sync_pending';
 
+	/**
+	 * Set (`yes`) when this subscription's first-payment checkout fell back to a
+	 * non-recurring one-off charge because the recurring mandate activation
+	 * (Przedtransakcja with RecurringAcceptanceState=ACCEPTED) failed. The order
+	 * was still paid, but no ClientHash was ever registered via RPAN, so this
+	 * subscription cannot auto-renew until the mandate is established some other
+	 * way. Diagnostics/visibility only -- Renewal_Payment_Handler's own
+	 * charge-safety decision already comes from get_recurring_data() returning
+	 * null, never from this flag.
+	 */
+	private const META_MANDATE_MISSING = '_autopay_recurring_mandate_missing';
+
+	/**
+	 * Unix timestamp of the moment Autopay ACCEPTED a mandate activation for this
+	 * subscription, written synchronously during checkout — before, and
+	 * independently of, any scheduled follow-up. It is what lets a reader decide
+	 * "this activation was started and never finished" from stored facts alone,
+	 * without depending on a background job having run (see
+	 * `Activation_Watchdog_Job`, and the metabox's own scheduler-independent
+	 * read). Cleared by save_activation() once the mandate actually arrives.
+	 */
+	private const META_ACTIVATION_STARTED = '_autopay_recurring_activation_started';
+
 	private const STATUS_ACTIVE   = 'active';
 	private const STATUS_INACTIVE = 'inactive';
 
@@ -110,7 +133,7 @@ class Recurring_Subscription_Store {
 	 *
 	 * @param Subscription $subscription Subscription to activate.
 	 * @param string       $client_hash  ClientHash received in RPAN.
-	 * @param int          $channel      Autopay GatewayID used for activation (1503).
+	 * @param int          $channel      Autopay GatewayID used for activation (e.g. 1503, 524 -- see Recurring_Channel_Registry for the full set).
 	 * @param string       $currency     Currency active at activation time.
 	 * @param string       $service_id   ServiceID active at activation time.
 	 * @param string       $environment  'test' or 'production', active at activation time.
@@ -181,6 +204,13 @@ class Recurring_Subscription_Store {
 		$subscription->update_meta_data( self::META_STATUS, self::STATUS_ACTIVE );
 		$subscription->delete_meta_data( self::META_DEACTIVATION_REASON );
 		$subscription->delete_meta_data( self::META_EXTERNAL_CONFIRMED );
+		// A mandate exists, so the activation is finished by definition. Clearing
+		// both markers matters most for a LATE RPAN: one that lands after
+		// Activation_Watchdog_Job already reported the activation as never
+		// completed would otherwise leave a working subscription permanently
+		// flagged as broken.
+		$subscription->delete_meta_data( self::META_ACTIVATION_STARTED );
+		$subscription->delete_meta_data( self::META_MANDATE_MISSING );
 		$subscription->save();
 
 		if ( ! $this->release_activation_claim( $client_hash, $service_id, $environment, $claim_token ) ) {
@@ -379,6 +409,51 @@ class Recurring_Subscription_Store {
 	 */
 	public function is_fs_sync_pending( Subscription $subscription ): bool {
 		return 'yes' === (string) $subscription->get_meta( self::META_FS_SYNC_PENDING, true );
+	}
+
+	/**
+	 * Mark that checkout fell back to a non-recurring one-off charge for this
+	 * subscription's first payment -- see META_MANDATE_MISSING.
+	 *
+	 * @param Subscription $subscription Subscription whose first payment fell back.
+	 */
+	public function mark_mandate_missing( Subscription $subscription ): void {
+		$subscription->update_meta_data( self::META_MANDATE_MISSING, 'yes' );
+		$subscription->save();
+	}
+
+	/**
+	 * Whether this subscription's recurring mandate was never established
+	 * (see mark_mandate_missing()).
+	 *
+	 * @param Subscription $subscription Subscription to check.
+	 */
+	public function is_mandate_missing( Subscription $subscription ): bool {
+		return 'yes' === (string) $subscription->get_meta( self::META_MANDATE_MISSING, true );
+	}
+
+	/**
+	 * Record that Autopay accepted a mandate activation for this subscription —
+	 * written during checkout itself, so the fact survives regardless of whether
+	 * any scheduled follow-up ever runs. See META_ACTIVATION_STARTED.
+	 *
+	 * @param Subscription $subscription Subscription whose activation was accepted.
+	 */
+	public function mark_activation_pending( Subscription $subscription ): void {
+		$subscription->update_meta_data( self::META_ACTIVATION_STARTED, (string) time() );
+		$subscription->save();
+	}
+
+	/**
+	 * When the still-unfinished activation was accepted, or null when none is
+	 * outstanding (never started, or already completed/reported).
+	 *
+	 * @param Subscription $subscription Subscription to check.
+	 */
+	public function get_activation_started( Subscription $subscription ): ?int {
+		$started = (int) $subscription->get_meta( self::META_ACTIVATION_STARTED, true );
+
+		return $started > 0 ? $started : null;
 	}
 
 	/**

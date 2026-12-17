@@ -4,6 +4,19 @@
  * developer-only tool force the outcome of an automatic (AUTO) card-recurring
  * renewal attempt, without sending a real charge to Autopay.
  *
+ * @package bm-woocommerce
+ */
+
+namespace Ilabs\BM_Woocommerce\Gateway\Recurring;
+
+defined( 'ABSPATH' ) || exit;
+
+use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
+use WC_Order;
+
+/**
+ * Test-only seam for forcing an AUTO renewal attempt's terminal outcome.
+ *
  * Exists so regression tests can reliably reproduce a confirmed FAILURE (or any
  * other terminal outcome) for a real, fully-activated subscription — real first
  * payment, real Flexible Subscriptions renewal generation, real
@@ -43,19 +56,6 @@
  * by itself, this class is a complete no-op. A separate, developer-only tool
  * (not shipped to customers) is expected to hook `self::FILTER` and decide,
  * per subscription/renewal, whether to force an outcome.
- *
- * @package bm-woocommerce
- */
-
-namespace Ilabs\BM_Woocommerce\Gateway\Recurring;
-
-defined( 'ABSPATH' ) || exit;
-
-use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
-use WC_Order;
-
-/**
- * Test-only seam for forcing an AUTO renewal attempt's terminal outcome.
  */
 final class Recurring_Test_Outcome_Override {
 

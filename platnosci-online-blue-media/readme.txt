@@ -3,10 +3,10 @@ Contributors: inspirelabs
 Tags: woocommerce, bluemedia, autopay
 Requires at least: 6.0
 Requires PHP: 7.4
-Tested up to: 7.1
+Tested up to: 7.2
 WC requires at least: 7.9
-WC tested up to: 11.2.1
-Stable tag: 5.1.2
+WC tested up to: 11.3.2
+Stable tag: 5.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -94,6 +94,15 @@ The values of the Service ID and Configuration Key are different for the test an
 
 
 == Changelog ==
+
+### 5.2.0 (17.12.2026) ###
+* Added: support for recurring BLIK payments (BLIK Recurring) with Flexible Subscriptions.
+* Added: BLIK Recurring activation verification and notifications for failed activations.
+* Improved: subscription renewal diagnostics in the admin panel.
+* Improved: appearance, consistency and accessibility (WCAG 2.1 A/AA) of the payment method list in classic and block checkout.
+* Fixed: Google Pay payment processing in block checkout.
+* Fixed: BLIK payment status verification and display.
+* Changed: custom CSS saved in the plugin is switched off once during the update to this version, because the checkout it was written for has been rebuilt. The CSS itself is kept, so it can be reviewed against the new checkout and switched back on. Stores with no custom CSS are unaffected.
 
 ### 5.1.2 (30.11.2026) ###
 * Security: improved order handling, payment notification processing and admin-side data handling. Immediate update is recommended.

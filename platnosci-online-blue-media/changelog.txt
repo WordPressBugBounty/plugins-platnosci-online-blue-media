@@ -1,5 +1,14 @@
 *** Autopay Changelog ***
 
+### [5.2.0] 2026-12-17 ###
+* Added: support for recurring BLIK payments (BLIK Recurring) with Flexible Subscriptions.
+* Added: BLIK Recurring activation verification and notifications for failed activations.
+* Improved: subscription renewal diagnostics in the admin panel.
+* Improved: appearance, consistency and accessibility (WCAG 2.1 A/AA) of the payment method list in classic and block checkout.
+* Fixed: Google Pay payment processing in block checkout.
+* Fixed: BLIK payment status verification and display.
+* Changed: custom CSS saved in the plugin is switched off once during the update to this version, because the checkout it was written for has been rebuilt. The CSS itself is kept, so it can be reviewed against the new checkout and switched back on. Stores with no custom CSS are unaffected.
+
 ### [5.1.2] 2026-11-30 ###
 * Security: improved order handling, payment notification processing and admin-side data handling. Immediate update is recommended.
 

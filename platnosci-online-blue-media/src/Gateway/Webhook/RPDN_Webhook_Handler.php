@@ -1,6 +1,25 @@
-<?php
+<?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.ShortPrefixPassed -- "bm" in package name is a pre-existing convention across this codebase.
 /**
  * Handles Autopay RPDN (recurring deactivation notification) webhooks.
+ *
+ * @package bm-woocommerce
+ */
+
+namespace Ilabs\BM_Woocommerce\Gateway\Webhook;
+
+defined( 'ABSPATH' ) || exit;
+
+use Ilabs\BM_Woocommerce\Domain\Service\Settings\Settings_Manager;
+use Ilabs\BM_Woocommerce\Gateway\Autopay_Payment_Protocol;
+use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Fs_Pause_Sync_Retry_Job;
+use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Subscription_Store;
+use Ilabs\BM_Woocommerce\Gateway\Transaction_Request_Builder;
+use SimpleXMLElement;
+use WPDesk\FlexibleSubscriptions\Subscription\Subscription;
+
+/**
+ * Parses, validates, and confirms a single RPDN `<recurringDeactivation>` notification.
  *
  * Contract confirmed against the primary source used throughout development —
  * Autopay "Specyfikacja integracji Serwisu Partnera z Systemem Płatności", Dodatek
@@ -66,25 +85,6 @@
  * class follows the identical, now doc-grounded (not merely analogous) precedent:
  * a correctly-signed RPDN is always CONFIRMED; whether we found anything locally
  * only decides what we DO with it, never the confirmation value.
- *
- * @package bm-woocommerce
- */
-
-namespace Ilabs\BM_Woocommerce\Gateway\Webhook;
-
-defined( 'ABSPATH' ) || exit;
-
-use Ilabs\BM_Woocommerce\Domain\Service\Settings\Settings_Manager;
-use Ilabs\BM_Woocommerce\Gateway\Autopay_Payment_Protocol;
-use Ilabs\BM_Woocommerce\Gateway\Blue_Media_Gateway;
-use Ilabs\BM_Woocommerce\Gateway\Recurring\Fs_Pause_Sync_Retry_Job;
-use Ilabs\BM_Woocommerce\Gateway\Recurring\Recurring_Subscription_Store;
-use Ilabs\BM_Woocommerce\Gateway\Transaction_Request_Builder;
-use SimpleXMLElement;
-use WPDesk\FlexibleSubscriptions\Subscription\Subscription;
-
-/**
- * Parses, validates, and confirms a single RPDN `<recurringDeactivation>` notification.
  */
 class RPDN_Webhook_Handler {
 
